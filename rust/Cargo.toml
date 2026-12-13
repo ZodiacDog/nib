@@ -1,0 +1,22 @@
+[package]
+name = "inkwell"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.70"
+description = "Inkwell: a local, offline journal that asks back (ELIZA-inspired, zero AI calls)."
+license = "MIT"
+authors = ["Michael L. McKnight (ML Innovations Research Lab)", "Korg (AI assistant, contributor)"]
+publish = false
+
+[lib]
+name = "inkwell"
+path = "src/lib.rs"
+
+[[bin]]
+name = "inkwell-rs"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3

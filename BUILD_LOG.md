@@ -74,3 +74,32 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 - Web UI (`inkwell serve`): a stdlib server on 127.0.0.1 only, with a plain journal page (`web/`) shared by every build. It has a Save button and Ctrl+S, a mode menu, a Settings drawer with a one-sentence explanation beside every toggle, and Map, Insights, Sessions (Continue/New/Download) and Help panels. No avatar and no external requests. POSTs must carry `X-Inkwell: 1` and a localhost Host header, to block other sites and DNS rebinding.
 - **Measured:** 58 pytest tests pass, including a real pseudo-terminal test of the raw reader and a real HTTP server test. Line+branch coverage is **94%**. `ruff` is clean, and `mypy --strict` is clean on 12 files.
 - 13 scripted sessions (416 turns) are in `parity/sessions/`. Their Python decisions are committed as golden files in `parity/golden/` for the other builds to match.
+
+---
+
+## Entry 7 — Phase 2 Complete: Rust (December 13, 2026, 1:02 PM CST)
+
+**Rust crate (`rust/`, zero dependencies, `inkwell-rs`)**
+- A full port of the engine, following `docs/SPEC.md`:
+  - `text.rs`: analyzer.
+  - `policy.rs`: cadence classifier, fatigue guard, move policy and FNV-1a pick.
+  - `library.rs`: the shared `prompts.json` is built into the binary, and `--library` or `INKWELL_LIBRARY` can override it.
+  - `engine.rs`, `report.rs`: Reflection Map, analytics, Markdown and CSV.
+  - `storage.rs`: atomic temp + fsync + rename writes, the same `~/.inkwell` layout, and the same session and analytics formats as Python.
+  - `app.rs`: save-anytime, autosave and resume.
+  - `web.rs`: a hand-written HTTP/1.1 server on 127.0.0.1 serving the same plain journal page, with the same Host and `X-Inkwell` guards and a 1 MB body limit.
+  - `main.rs`: the same CLI commands and slash commands as Python.
+- Because the crate has no dependencies, it includes its own small strict JSON reader and writer (`json.rs`), which handles surrogate pairs and compares objects order-free.
+- **Parity on first build:** all 13 scripted sessions (416 turns) gave decisions, replies, Reflection Maps and analytics identical to the Python golden files.
+- **Measured:** `cargo test` passes 16 tests (7 unit, 9 integration). The integration tests cover:
+  - every golden session;
+  - anti-repetition;
+  - resume rebuilding memory;
+  - privacy defaults (signals dropped when cadence is off, analytics hold no words);
+  - save-anytime;
+  - every web route plus a real socket;
+  - the CLI binary end to end.
+- `cargo clippy --all-targets -- -D warnings` is clean. The release binary is 1.1 MB.
+- **Honest limits:**
+  - The Rust CLI measures cadence as **latency only** (time from prompt to Enter), because a line-mode terminal cannot see individual keys without platform-specific raw-mode code. The Python CLI and the web page measure full key timing.
+  - Rust timestamps and session ids are in UTC, because `std` has no local time zone.
