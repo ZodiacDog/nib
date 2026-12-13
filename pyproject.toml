@@ -43,4 +43,4 @@ ignore = ["N812"]  # "import policy as P" reads well in the engine
 [tool.mypy]
 strict = true
 python_version = "3.10"
-files = ["python/inkwell"]
+files = ["python/inkwell", "scrawl", "parity"]

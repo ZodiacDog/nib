@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import random
 from pathlib import Path
+from typing import Any
 
 OUT = Path(__file__).resolve().parent / "sessions"
 
@@ -101,7 +102,7 @@ def fuzz(seed: int, turns: int, with_signals: bool) -> dict[str, object]:
 
 def main() -> None:
     OUT.mkdir(exist_ok=True)
-    sessions: dict[str, dict[str, object]] = {
+    sessions: dict[str, dict[str, Any]] = {
         "mirror_journal": {"seed": 1966, "mode": "mirror", "steps": [{"text": t} for t in MIRROR]},
         "feynman_entropy": {"seed": 13, "mode": "feynman", "steps": [{"text": t} for t in FEYNMAN]},
         "flesh_out_seed_library": {"seed": 20261213, "mode": "flesh_out", "steps": [{"text": t} for t in FLESH]},

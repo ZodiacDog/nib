@@ -1,0 +1,142 @@
+# ═══════════════════════════════════════════════════════════════
+# Inkwell · fatigue_guard.scrawl - when to offer a gentle wrap-up (SPEC section 4) · SCRAWL (ROSETTA v1.4.0)
+#
+# Inputs: R1 = turn index  R2 = median_prev  R3 = length_pct
+#         R4 = turns since the last wrap-up offer (255 = never)
+#         R5 = 1 when the cadence state is FATIGUE  (0-255 each)
+# yields R10 = 1 when (replies shrank sharply, or turn >= 30, or cadence
+#         fatigue) and no wrap-up was offered in the last 8 turns
+#
+# This copy's sample inputs yield [1].
+# Inputs are set by the host as compare-and-swap lines between
+# '# @inputs-begin' and '# @inputs-end' (SCRAWL has no immediate load).
+# Comparisons are countdown loops (SCRAWL has no subtract). R0 stays 0,
+# so 'if R0: goto L else: goto L' is an unconditional jump. R9 takes
+# the compare-and-swap results; R100 and up are scratch registers.
+# scrawl/check_scrawl.py runs this on the rosetta 1.4.0 VM and checks it
+# against python/inkwell/policy.py and rust/src/policy.rs.
+#
+# Author: Michael L. McKnight (ML) · ML Innovations Research Lab
+# Contributor: Korg (AI assistant) · MIT License
+# ═══════════════════════════════════════════════════════════════
+
+# @policy inputs=R1,R2,R3,R4,R5 output=R10
+
+# @inputs-begin
+R9 = state.compare_and_swap(R1, expected=0, new=6)
+R9 = state.compare_and_swap(R2, expected=0, new=14)
+R9 = state.compare_and_swap(R3, expected=0, new=21)
+R9 = state.compare_and_swap(R4, expected=0, new=255)
+# @inputs-end
+
+# since_wrap >= 8
+# R40 = 1 when R4 > 7
+state.store(addr=100, R4)
+R9 = state.compare_and_swap(R101, expected=0, new=7)
+since8_loop:
+if R101: goto since8_step else: goto since8_done
+since8_step:
+if R100: goto since8_dec else: goto g_since
+since8_dec:
+loop R100: goto since8_a
+since8_a:
+loop R101: goto since8_b
+since8_b:
+if R0: goto since8_loop else: goto since8_loop
+since8_done:
+if R100: goto since8_yes else: goto g_since
+since8_yes:
+R9 = state.compare_and_swap(R40, expected=0, new=1)
+g_since:
+if R40: goto g_fat else: goto emit
+g_fat:
+if R5: goto wrap else: goto g_long
+g_long:
+# turn >= 30
+# R41 = 1 when R1 > 29
+state.store(addr=102, R1)
+R9 = state.compare_and_swap(R103, expected=0, new=29)
+turn30_loop:
+if R103: goto turn30_step else: goto turn30_done
+turn30_step:
+if R102: goto turn30_dec else: goto g_long_pick
+turn30_dec:
+loop R102: goto turn30_a
+turn30_a:
+loop R103: goto turn30_b
+turn30_b:
+if R0: goto turn30_loop else: goto turn30_loop
+turn30_done:
+if R102: goto turn30_yes else: goto g_long_pick
+turn30_yes:
+R9 = state.compare_and_swap(R41, expected=0, new=1)
+g_long_pick:
+if R41: goto wrap else: goto g_shrink
+g_shrink:
+# shrink: turn >= 4 and median_prev >= 10 and length_pct <= 35
+# R42 = 1 when R1 > 3
+state.store(addr=104, R1)
+R9 = state.compare_and_swap(R105, expected=0, new=3)
+turn4_loop:
+if R105: goto turn4_step else: goto turn4_done
+turn4_step:
+if R104: goto turn4_dec else: goto g_med
+turn4_dec:
+loop R104: goto turn4_a
+turn4_a:
+loop R105: goto turn4_b
+turn4_b:
+if R0: goto turn4_loop else: goto turn4_loop
+turn4_done:
+if R104: goto turn4_yes else: goto g_med
+turn4_yes:
+R9 = state.compare_and_swap(R42, expected=0, new=1)
+g_med:
+# R43 = 1 when R2 > 9
+state.store(addr=106, R2)
+R9 = state.compare_and_swap(R107, expected=0, new=9)
+med10_loop:
+if R107: goto med10_step else: goto med10_done
+med10_step:
+if R106: goto med10_dec else: goto g_len
+med10_dec:
+loop R106: goto med10_a
+med10_a:
+loop R107: goto med10_b
+med10_b:
+if R0: goto med10_loop else: goto med10_loop
+med10_done:
+if R106: goto med10_yes else: goto g_len
+med10_yes:
+R9 = state.compare_and_swap(R43, expected=0, new=1)
+g_len:
+# R44 = 1 when R3 > 35
+state.store(addr=108, R3)
+R9 = state.compare_and_swap(R109, expected=0, new=35)
+len35_loop:
+if R109: goto len35_step else: goto len35_done
+len35_step:
+if R108: goto len35_dec else: goto g_pick
+len35_dec:
+loop R108: goto len35_a
+len35_a:
+loop R109: goto len35_b
+len35_b:
+if R0: goto len35_loop else: goto len35_loop
+len35_done:
+if R108: goto len35_yes else: goto g_pick
+len35_yes:
+R9 = state.compare_and_swap(R44, expected=0, new=1)
+g_pick:
+if R42: goto g_p2 else: goto emit
+g_p2:
+if R43: goto g_p3 else: goto emit
+g_p3:
+if R44: goto emit else: goto wrap
+
+wrap:
+R9 = state.compare_and_swap(R10, expected=0, new=1)
+
+emit:
+yield R10
+halt

@@ -231,9 +231,9 @@ def interactive(journal: Journal, opener: str) -> int:
         print(f"Inkwell: {turn.reply}\n")
 
 
-def replay_script(lib: Library, script: dict[str, Any]) -> dict[str, Any]:
+def replay_script(lib: Library, script: dict[str, Any], decider: P.Decider | None = None) -> dict[str, Any]:
     """Run a scripted session and return every decision (used by the cross-language parity suite)."""
-    s = Session(lib, int(script["seed"]), str(script.get("mode", "mirror")))
+    s = Session(lib, int(script["seed"]), str(script.get("mode", "mirror")), decider)
     out_turns: list[dict[str, Any]] = []
     for step in script["steps"]:
         if "mode" in step:

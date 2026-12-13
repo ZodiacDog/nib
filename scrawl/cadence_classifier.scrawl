@@ -1,0 +1,258 @@
+# ═══════════════════════════════════════════════════════════════
+# Inkwell · cadence_classifier.scrawl - opt-in cadence state (SPEC section 3) · SCRAWL (ROSETTA v1.4.0)
+#
+# Inputs: R1 = enabled (1 only when the user opted in and sent signals)
+#         R2 = pause_s  R3 = wpm  R4 = edit_pct  R5 = bursts
+#         R6 = length_pct  R7 = word_count  R8 = median_prev  (0-255 each)
+# yields R10 = 0 NEUTRAL, 1 FLOW, 2 FRICTION, 3 HESITATION, 4 FATIGUE
+#
+# This copy's sample inputs yield [1] (FLOW).
+# Inputs are set by the host as compare-and-swap lines between
+# '# @inputs-begin' and '# @inputs-end' (SCRAWL has no immediate load).
+# Comparisons are countdown loops (SCRAWL has no subtract). R0 stays 0,
+# so 'if R0: goto L else: goto L' is an unconditional jump. R9 takes
+# the compare-and-swap results; R100 and up are scratch registers.
+# scrawl/check_scrawl.py runs this on the rosetta 1.4.0 VM and checks it
+# against python/inkwell/policy.py and rust/src/policy.rs.
+#
+# Author: Michael L. McKnight (ML) · ML Innovations Research Lab
+# Contributor: Korg (AI assistant) · MIT License
+# ═══════════════════════════════════════════════════════════════
+
+# @policy inputs=R1,R2,R3,R4,R5,R6,R7,R8 output=R10
+
+# @inputs-begin
+R9 = state.compare_and_swap(R1, expected=0, new=1)
+R9 = state.compare_and_swap(R2, expected=0, new=1)
+R9 = state.compare_and_swap(R3, expected=0, new=48)
+R9 = state.compare_and_swap(R4, expected=0, new=4)
+R9 = state.compare_and_swap(R6, expected=0, new=120)
+R9 = state.compare_and_swap(R7, expected=0, new=21)
+R9 = state.compare_and_swap(R8, expected=0, new=14)
+# @inputs-end
+
+if R1: goto fatigue else: goto emit
+
+fatigue:
+# FATIGUE: median_prev >= 8 and length_pct <= 40
+# R40 = 1 when R8 > 7
+state.store(addr=100, R8)
+R9 = state.compare_and_swap(R101, expected=0, new=7)
+med_loop:
+if R101: goto med_step else: goto med_done
+med_step:
+if R100: goto med_dec else: goto fat_len
+med_dec:
+loop R100: goto med_a
+med_a:
+loop R101: goto med_b
+med_b:
+if R0: goto med_loop else: goto med_loop
+med_done:
+if R100: goto med_yes else: goto fat_len
+med_yes:
+R9 = state.compare_and_swap(R40, expected=0, new=1)
+fat_len:
+# R41 = 1 when R6 > 40
+state.store(addr=102, R6)
+R9 = state.compare_and_swap(R103, expected=0, new=40)
+len_loop:
+if R103: goto len_step else: goto len_done
+len_step:
+if R102: goto len_dec else: goto fat_pick
+len_dec:
+loop R102: goto len_a
+len_a:
+loop R103: goto len_b
+len_b:
+if R0: goto len_loop else: goto len_loop
+len_done:
+if R102: goto len_yes else: goto fat_pick
+len_yes:
+R9 = state.compare_and_swap(R41, expected=0, new=1)
+fat_pick:
+if R40: goto fat_med_ok else: goto friction
+fat_med_ok:
+if R41: goto friction else: goto set_fatigue
+
+friction:
+# FRICTION: edit_pct >= 25
+# R42 = 1 when R4 > 24
+state.store(addr=104, R4)
+R9 = state.compare_and_swap(R105, expected=0, new=24)
+edit25_loop:
+if R105: goto edit25_step else: goto edit25_done
+edit25_step:
+if R104: goto edit25_dec else: goto fric_pick
+edit25_dec:
+loop R104: goto edit25_a
+edit25_a:
+loop R105: goto edit25_b
+edit25_b:
+if R0: goto edit25_loop else: goto edit25_loop
+edit25_done:
+if R104: goto edit25_yes else: goto fric_pick
+edit25_yes:
+R9 = state.compare_and_swap(R42, expected=0, new=1)
+fric_pick:
+if R42: goto set_friction else: goto hesitation
+
+hesitation:
+# HESITATION: pause_s >= 20 or bursts >= 3
+# R43 = 1 when R2 > 19
+state.store(addr=106, R2)
+R9 = state.compare_and_swap(R107, expected=0, new=19)
+pause20_loop:
+if R107: goto pause20_step else: goto pause20_done
+pause20_step:
+if R106: goto pause20_dec else: goto hes_b
+pause20_dec:
+loop R106: goto pause20_a
+pause20_a:
+loop R107: goto pause20_b
+pause20_b:
+if R0: goto pause20_loop else: goto pause20_loop
+pause20_done:
+if R106: goto pause20_yes else: goto hes_b
+pause20_yes:
+R9 = state.compare_and_swap(R43, expected=0, new=1)
+hes_b:
+# R44 = 1 when R5 > 2
+state.store(addr=108, R5)
+R9 = state.compare_and_swap(R109, expected=0, new=2)
+burst3_loop:
+if R109: goto burst3_step else: goto burst3_done
+burst3_step:
+if R108: goto burst3_dec else: goto hes_pick
+burst3_dec:
+loop R108: goto burst3_a
+burst3_a:
+loop R109: goto burst3_b
+burst3_b:
+if R0: goto burst3_loop else: goto burst3_loop
+burst3_done:
+if R108: goto burst3_yes else: goto hes_pick
+burst3_yes:
+R9 = state.compare_and_swap(R44, expected=0, new=1)
+hes_pick:
+if R43: goto set_hesitation else: goto hes_or
+hes_or:
+if R44: goto set_hesitation else: goto flow
+
+flow:
+# FLOW: wpm >= 30, edit <= 11, bursts <= 1, pause_s <= 8, words >= 12
+# R45 = 1 when R3 > 29
+state.store(addr=110, R3)
+R9 = state.compare_and_swap(R111, expected=0, new=29)
+wpm30_loop:
+if R111: goto wpm30_step else: goto wpm30_done
+wpm30_step:
+if R110: goto wpm30_dec else: goto fl_e
+wpm30_dec:
+loop R110: goto wpm30_a
+wpm30_a:
+loop R111: goto wpm30_b
+wpm30_b:
+if R0: goto wpm30_loop else: goto wpm30_loop
+wpm30_done:
+if R110: goto wpm30_yes else: goto fl_e
+wpm30_yes:
+R9 = state.compare_and_swap(R45, expected=0, new=1)
+fl_e:
+# R46 = 1 when R4 > 11
+state.store(addr=112, R4)
+R9 = state.compare_and_swap(R113, expected=0, new=11)
+edit11_loop:
+if R113: goto edit11_step else: goto edit11_done
+edit11_step:
+if R112: goto edit11_dec else: goto fl_b
+edit11_dec:
+loop R112: goto edit11_a
+edit11_a:
+loop R113: goto edit11_b
+edit11_b:
+if R0: goto edit11_loop else: goto edit11_loop
+edit11_done:
+if R112: goto edit11_yes else: goto fl_b
+edit11_yes:
+R9 = state.compare_and_swap(R46, expected=0, new=1)
+fl_b:
+# R47 = 1 when R5 > 1
+state.store(addr=114, R5)
+R9 = state.compare_and_swap(R115, expected=0, new=1)
+burst1_loop:
+if R115: goto burst1_step else: goto burst1_done
+burst1_step:
+if R114: goto burst1_dec else: goto fl_p
+burst1_dec:
+loop R114: goto burst1_a
+burst1_a:
+loop R115: goto burst1_b
+burst1_b:
+if R0: goto burst1_loop else: goto burst1_loop
+burst1_done:
+if R114: goto burst1_yes else: goto fl_p
+burst1_yes:
+R9 = state.compare_and_swap(R47, expected=0, new=1)
+fl_p:
+# R48 = 1 when R2 > 8
+state.store(addr=116, R2)
+R9 = state.compare_and_swap(R117, expected=0, new=8)
+pause8_loop:
+if R117: goto pause8_step else: goto pause8_done
+pause8_step:
+if R116: goto pause8_dec else: goto fl_w
+pause8_dec:
+loop R116: goto pause8_a
+pause8_a:
+loop R117: goto pause8_b
+pause8_b:
+if R0: goto pause8_loop else: goto pause8_loop
+pause8_done:
+if R116: goto pause8_yes else: goto fl_w
+pause8_yes:
+R9 = state.compare_and_swap(R48, expected=0, new=1)
+fl_w:
+# R49 = 1 when R7 > 11
+state.store(addr=118, R7)
+R9 = state.compare_and_swap(R119, expected=0, new=11)
+words12_loop:
+if R119: goto words12_step else: goto words12_done
+words12_step:
+if R118: goto words12_dec else: goto fl_pick
+words12_dec:
+loop R118: goto words12_a
+words12_a:
+loop R119: goto words12_b
+words12_b:
+if R0: goto words12_loop else: goto words12_loop
+words12_done:
+if R118: goto words12_yes else: goto fl_pick
+words12_yes:
+R9 = state.compare_and_swap(R49, expected=0, new=1)
+fl_pick:
+if R45: goto fl_c2 else: goto emit
+fl_c2:
+if R46: goto emit else: goto fl_c3
+fl_c3:
+if R47: goto emit else: goto fl_c4
+fl_c4:
+if R48: goto emit else: goto fl_c5
+fl_c5:
+if R49: goto set_flow else: goto emit
+
+set_flow:
+R9 = state.compare_and_swap(R10, expected=0, new=1)
+if R0: goto emit else: goto emit
+set_friction:
+R9 = state.compare_and_swap(R10, expected=0, new=2)
+if R0: goto emit else: goto emit
+set_hesitation:
+R9 = state.compare_and_swap(R10, expected=0, new=3)
+if R0: goto emit else: goto emit
+set_fatigue:
+R9 = state.compare_and_swap(R10, expected=0, new=4)
+
+emit:
+yield R10
+halt

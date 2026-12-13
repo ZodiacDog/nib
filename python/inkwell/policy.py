@@ -114,3 +114,19 @@ def fnv1a32(text: str) -> int:
 def pick_index(r: int, n: int) -> int:
     """Template choice among n eligible templates from an 8-bit draw r."""
     return r % n
+
+
+class Decider:
+    """The four integer decisions. The SCRAWL edition swaps in a decider that runs them on the VM."""
+
+    def cadence(self, inputs: list[int]) -> int:
+        return classify_cadence(*inputs)
+
+    def guard(self, inputs: list[int]) -> int:
+        return fatigue_guard(*inputs)
+
+    def policy(self, inputs: list[int]) -> int:
+        return move_policy(*inputs)
+
+    def pick(self, r: int, n: int) -> int:
+        return pick_index(r, n)

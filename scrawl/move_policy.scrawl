@@ -1,0 +1,265 @@
+# ═══════════════════════════════════════════════════════════════
+# Inkwell · move_policy.scrawl - the next conversational move (SPEC section 5) · SCRAWL (ROSETTA v1.4.0)
+#
+# Inputs: R1 = mode (0 mirror, 1 feynman, 2 flesh_out)  R2 = cadence (0-4)
+#         R3 = word bucket (0: 0-3 words, 1: 4-11, 2: 12-39, 3: 40+)
+#         flags (0/1): R4 hedge  R5 absolute  R6 contrast  R7 cause  R8 thread
+#         R11 question  R12 reflect  R13 concept  R14 wrap
+#         R15 = last move family (0-11, or 12 for none)
+# yields R10 = move family: 0 LIGHT_CONTINUATION 1 REFLECT_PHRASE
+#         2 PROBE_HEDGE 3 PROBE_ABSOLUTE 4 MIRROR_CONTRAST 5 BRIDGE_THREAD
+#         6 PROBE_CAUSE 7 FEYNMAN_CLARIFY 8 FLESH_OUT_EDGE 9 EASE_FRICTION
+#         10 OPEN_HESITATION 11 OFFER_WRAP_UP
+# The move is the first candidate that differs from the last move.
+#
+# This copy's sample inputs yield [2] (PROBE_HEDGE: absolute was the last move).
+# Inputs are set by the host as compare-and-swap lines between
+# '# @inputs-begin' and '# @inputs-end' (SCRAWL has no immediate load).
+# Comparisons are countdown loops (SCRAWL has no subtract). R0 stays 0,
+# so 'if R0: goto L else: goto L' is an unconditional jump. R9 takes
+# the compare-and-swap results; R100 and up are scratch registers.
+# scrawl/check_scrawl.py runs this on the rosetta 1.4.0 VM and checks it
+# against python/inkwell/policy.py and rust/src/policy.rs.
+#
+# Author: Michael L. McKnight (ML) · ML Innovations Research Lab
+# Contributor: Korg (AI assistant) · MIT License
+# ═══════════════════════════════════════════════════════════════
+
+# @policy inputs=R1,R2,R3,R4,R5,R6,R7,R8,R11,R12,R13,R14,R15 output=R10
+
+# @inputs-begin
+R9 = state.compare_and_swap(R3, expected=0, new=2)
+R9 = state.compare_and_swap(R4, expected=0, new=1)
+R9 = state.compare_and_swap(R5, expected=0, new=1)
+R9 = state.compare_and_swap(R12, expected=0, new=1)
+R9 = state.compare_and_swap(R13, expected=0, new=1)
+R9 = state.compare_and_swap(R15, expected=0, new=3)
+# @inputs-end
+
+# decode the last family into flags R20-R31 (R20+k = 1 when last == k)
+state.store(addr=60, R15)
+if R60: goto last1 else: goto is_last0
+is_last0:
+R9 = state.compare_and_swap(R20, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last1:
+loop R60: goto last2
+R9 = state.compare_and_swap(R21, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last2:
+loop R60: goto last3
+R9 = state.compare_and_swap(R22, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last3:
+loop R60: goto last4
+R9 = state.compare_and_swap(R23, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last4:
+loop R60: goto last5
+R9 = state.compare_and_swap(R24, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last5:
+loop R60: goto last6
+R9 = state.compare_and_swap(R25, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last6:
+loop R60: goto last7
+R9 = state.compare_and_swap(R26, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last7:
+loop R60: goto last8
+R9 = state.compare_and_swap(R27, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last8:
+loop R60: goto last9
+R9 = state.compare_and_swap(R28, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last9:
+loop R60: goto last10
+R9 = state.compare_and_swap(R29, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last10:
+loop R60: goto last11
+R9 = state.compare_and_swap(R30, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last11:
+loop R60: goto last12
+R9 = state.compare_and_swap(R31, expected=0, new=1)
+if R0: goto decoded else: goto decoded
+last12:
+# 12 or more: no previous move
+
+decoded:
+# 1. a wrap-up offer, when the fatigue guard allows one
+if R14: goto t1_1 else: goto t1_end
+t1_1:
+if R31: goto t1_end else: goto emit11
+t1_end:
+# 2. cadence: FRICTION -> ease friction, HESITATION -> opener, FLOW -> stay out of the way
+state.store(addr=61, R2)
+if R61: goto cad1 else: goto short
+cad1:
+loop R61: goto cad2
+if R20: goto short else: goto emit0
+cad2:
+loop R61: goto cad3
+if R29: goto short else: goto emit9
+cad3:
+loop R61: goto short
+if R30: goto short else: goto emit10
+short:
+# 3. a very short entry (0-3 words): reflect if possible, else keep going
+if R3: goto modes else: goto short_r
+short_r:
+if R12: goto t2_1 else: goto t2_end
+t2_1:
+if R21: goto t2_end else: goto emit1
+t2_end:
+if R20: goto modes else: goto emit0
+modes:
+state.store(addr=62, R1)
+if R62: goto mode1 else: goto mirror
+mode1:
+loop R62: goto flesh
+if R0: goto feynman else: goto feynman
+
+mirror:
+# 4a. Mirror
+if R11: goto t3_1 else: goto t3_end
+t3_1:
+if R12: goto t3_2 else: goto t3_end
+t3_2:
+if R21: goto t3_end else: goto emit1
+t3_end:
+if R5: goto t4_1 else: goto t4_end
+t4_1:
+if R23: goto t4_end else: goto emit3
+t4_end:
+if R4: goto t5_1 else: goto t5_end
+t5_1:
+if R22: goto t5_end else: goto emit2
+t5_end:
+if R6: goto t6_1 else: goto t6_end
+t6_1:
+if R24: goto t6_end else: goto emit4
+t6_end:
+if R8: goto t7_1 else: goto t7_end
+t7_1:
+if R25: goto t7_end else: goto emit5
+t7_end:
+if R7: goto t8_1 else: goto t8_end
+t8_1:
+if R26: goto t8_end else: goto emit6
+t8_end:
+if R12: goto t9_1 else: goto t9_end
+t9_1:
+if R21: goto t9_end else: goto emit1
+t9_end:
+if R0: goto emit0 else: goto emit0
+
+feynman:
+# 4b. Feynman
+if R5: goto t10_1 else: goto t10_end
+t10_1:
+if R23: goto t10_end else: goto emit3
+t10_end:
+if R13: goto t11_1 else: goto t11_end
+t11_1:
+if R27: goto t11_end else: goto emit7
+t11_end:
+if R7: goto t12_1 else: goto t12_end
+t12_1:
+if R26: goto t12_end else: goto emit6
+t12_end:
+if R4: goto t13_1 else: goto t13_end
+t13_1:
+if R22: goto t13_end else: goto emit2
+t13_end:
+if R6: goto t14_1 else: goto t14_end
+t14_1:
+if R24: goto t14_end else: goto emit4
+t14_end:
+if R8: goto t15_1 else: goto t15_end
+t15_1:
+if R25: goto t15_end else: goto emit5
+t15_end:
+if R27: goto fey_r else: goto emit7
+fey_r:
+if R12: goto t16_1 else: goto t16_end
+t16_1:
+if R21: goto t16_end else: goto emit1
+t16_end:
+if R0: goto emit0 else: goto emit0
+
+flesh:
+# 4c. Flesh-Out
+if R13: goto t17_1 else: goto t17_end
+t17_1:
+if R28: goto t17_end else: goto emit8
+t17_end:
+if R6: goto t18_1 else: goto t18_end
+t18_1:
+if R24: goto t18_end else: goto emit4
+t18_end:
+if R7: goto t19_1 else: goto t19_end
+t19_1:
+if R26: goto t19_end else: goto emit6
+t19_end:
+if R5: goto t20_1 else: goto t20_end
+t20_1:
+if R23: goto t20_end else: goto emit3
+t20_end:
+if R4: goto t21_1 else: goto t21_end
+t21_1:
+if R22: goto t21_end else: goto emit2
+t21_end:
+if R8: goto t22_1 else: goto t22_end
+t22_1:
+if R25: goto t22_end else: goto emit5
+t22_end:
+if R28: goto fle_r else: goto emit8
+fle_r:
+if R12: goto t23_1 else: goto t23_end
+t23_1:
+if R21: goto t23_end else: goto emit1
+t23_end:
+if R0: goto emit0 else: goto emit0
+
+# 5. LIGHT_CONTINUATION ends every list (and is the only possible repeat)
+emit11:
+R9 = state.compare_and_swap(R10, expected=0, new=11)
+if R0: goto emit else: goto emit
+emit10:
+R9 = state.compare_and_swap(R10, expected=0, new=10)
+if R0: goto emit else: goto emit
+emit9:
+R9 = state.compare_and_swap(R10, expected=0, new=9)
+if R0: goto emit else: goto emit
+emit8:
+R9 = state.compare_and_swap(R10, expected=0, new=8)
+if R0: goto emit else: goto emit
+emit7:
+R9 = state.compare_and_swap(R10, expected=0, new=7)
+if R0: goto emit else: goto emit
+emit6:
+R9 = state.compare_and_swap(R10, expected=0, new=6)
+if R0: goto emit else: goto emit
+emit5:
+R9 = state.compare_and_swap(R10, expected=0, new=5)
+if R0: goto emit else: goto emit
+emit4:
+R9 = state.compare_and_swap(R10, expected=0, new=4)
+if R0: goto emit else: goto emit
+emit3:
+R9 = state.compare_and_swap(R10, expected=0, new=3)
+if R0: goto emit else: goto emit
+emit2:
+R9 = state.compare_and_swap(R10, expected=0, new=2)
+if R0: goto emit else: goto emit
+emit1:
+R9 = state.compare_and_swap(R10, expected=0, new=1)
+if R0: goto emit else: goto emit
+emit0:
+emit:
+yield R10
+halt

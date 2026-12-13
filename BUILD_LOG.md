@@ -103,3 +103,30 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 - **Honest limits:**
   - The Rust CLI measures cadence as **latency only** (time from prompt to Enter), because a line-mode terminal cannot see individual keys without platform-specific raw-mode code. The Python CLI and the web page measure full key timing.
   - Rust timestamps and session ids are in UTC, because `std` has no local time zone.
+
+---
+
+## Entry 8 — Phase 3 Complete: SCRAWL v1.4.0 (`rosetta`) (December 13, 2026, 1:05 PM CST)
+
+**What "Inkwell in SCRAWL" honestly means.** SCRAWL is a register machine. It has integers, labels, countdown loops and compare-and-swap, but no strings and no subtraction. So the parts of Inkwell that read and write text can't be expressed in it: tokenizing, filling templates and saving files. That follows the same split KEYSTONE13 used. Every integer decision that steers the conversation is written in SCRAWL and runs on the real rosetta 1.4.0 VM:
+
+| Program | What it decides | Size |
+|---|---|---|
+| `scrawl/cadence_classifier.scrawl` | opt-in cadence state (NEUTRAL/FLOW/FRICTION/HESITATION/FATIGUE) | 117 instructions, 945-byte frame |
+| `scrawl/fatigue_guard.scrawl` | whether to offer a gentle wrap-up | 58 instructions, 472-byte frame |
+| `scrawl/move_policy.scrawl` | the next move family (all three modes and the no-repeat rule) | 133 instructions, 1,129-byte frame |
+| `scrawl/template_pick.scrawl` | which template: r mod n by repeated subtraction | 13 instructions, 105-byte frame |
+
+- Comparisons are countdown loops. The last move is decoded into flags by a chain of `loop` steps, and mode and cadence are decoded the same way. Compiled SYNAPSE frames are committed in `scrawl/frames/`.
+- **Inkwell, SCRAWL edition** (`scrawl/inkwell_scrawl.py`): a working journal (the same interactive commands, or `replay`) where a thin Python host reads the text and keeps the journal, and **every decision is made by the four SCRAWL programs on the VM**.
+
+**Measured on the real rosetta 1.4.0 VM:**
+- `scrawl/check_scrawl.py --rust …`: all 4 programs pass `rosetta check` with no notes. Each compiles, decompiles and recompiles to identical bytes and matches its committed frame. Each one's sample input yields its documented result.
+- **12,167 / 12,167 table cases agree three ways (SCRAWL = Python = Rust):**
+  - cadence: 1,050
+  - guard: 2,000, the full boundary product
+  - policy: 1,693
+  - pick: 7,424, every r 0–255 × n 1–29
+- **SCRAWL edition replay: 13 of 13 scripted sessions (416 turns) are identical** to the Python golden files: every move, template, reply, Reflection Map and analytics number.
+- Added `inkwell-rs policy-table` for the three-way check, and a pluggable `Decider` in the Python engine, so the SCRAWL edition reuses the host without forking it.
+- Python suite: 61 tests, including 3 that run the VM. ruff and mypy --strict are clean.

@@ -75,10 +75,11 @@ class Turn:
 
 
 class Session:
-    def __init__(self, library: Library, seed: int, mode: str = "mirror") -> None:
+    def __init__(self, library: Library, seed: int, mode: str = "mirror", decider: P.Decider | None = None) -> None:
         if mode not in P.MODES:
             raise ValueError(f"unknown mode {mode!r}; choose mirror, feynman or flesh_out")
         self.lib = library
+        self.decide = decider or P.Decider()
         self.seed = seed & 0xFFFFFFFF
         self.start_mode = mode
         self.mode = mode
@@ -140,14 +141,14 @@ class Session:
             cad_in += [P.cap(sig["pause_before_start_ms"] // 1000), P.cap(sig["typing_wpm"]),
                        P.cap(sig["edit_ratio_pct"], 100), P.cap(sig["burst_pause_count"])]
         cad_in += [length_pct, P.cap(a.word_count), P.cap(median)]
-        cadence = P.classify_cadence(*cad_in)
+        cadence = self.decide.cadence(cad_in)
         since_wrap = P.cap(t - self.last_wrap) if self.last_wrap >= 0 else P.CAP
         guard_in = [P.cap(t), P.cap(median), length_pct, since_wrap, int(cadence == P.FATIGUE)]
-        wrap = P.fatigue_guard(*guard_in)
+        wrap = self.decide.guard(guard_in)
         pol_in = [P.MODES.index(self.mode), cadence, P.word_bucket(a.word_count), int(bool(a.hedge)),
                   int(bool(a.absolute)), int(bool(a.tension)), int(bool(a.cause)), int(bool(thread)),
                   int(a.question), int(bool(a.reflected or a.question_text)), int(bool(concept)), wrap, self.last_family]
-        family = P.move_policy(*pol_in)
+        family = self.decide.policy(pol_in)
 
         slots = {"concept": concept, "reflected": a.reflected, "question": a.question_text, "thread": thread, "hedge": a.hedge,
                  "absolute": a.absolute, "tension": a.tension, "cause": a.cause}
@@ -163,7 +164,7 @@ class Session:
             self.used[family] -= {tp.index for tp in eligible}
             fresh = eligible
         r = P.fnv1a32(f"{self.seed}:{t}:{family}") & 0xFF
-        idx = P.pick_index(r, len(fresh))
+        idx = self.decide.pick(r, len(fresh))
         tp = fresh[idx]
         reply = tp.text
         for k in tp.slots:
@@ -191,8 +192,9 @@ class Session:
         return turn
 
     @classmethod
-    def replay(cls, library: Library, seed: int, start_mode: str, events: list[dict[str, Any]]) -> Session:
-        s = cls(library, seed, start_mode)
+    def replay(cls, library: Library, seed: int, start_mode: str, events: list[dict[str, Any]],
+               decider: P.Decider | None = None) -> Session:
+        s = cls(library, seed, start_mode, decider)
         for e in events:
             if e.get("type") == "mode":
                 s.set_mode(str(e["mode"]))

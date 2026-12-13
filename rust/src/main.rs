@@ -22,7 +22,7 @@ const HELP: &str = "Just write, and press Enter. Inkwell asks back. Commands:
   /help            this help;  /quit  save and leave";
 
 const USAGE: &str = "usage: inkwell-rs [--library PATH] [new [--mode M] | open SESSION | list | serve [--port N] [--max-requests N] |
-                   replay SCRIPT | export SESSION [--format md|json] | analytics [--csv] | settings [NAME on|off] | library]";
+                   replay SCRIPT | policy-table | export SESSION [--format md|json] | analytics [--csv] | settings [NAME on|off] | library]";
 
 fn read_line(input: &mut impl BufRead) -> Option<String> {
     let mut s = String::new();
@@ -216,6 +216,36 @@ fn run(args: Vec<String>) -> Result<i32, String> {
             let path = rest.get(1).ok_or("replay needs a script path")?;
             let script = Json::parse(&std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?)?;
             println!("{}", inkwell::replay_script(&lib, &script)?.to_compact());
+            Ok(0)
+        }
+        "policy-table" => {
+            // stdin: {"cadence": [[8 ints]], "guard": [[5]], "policy": [[13]], "pick": [[r, n]]}
+            // stdout: the same keys with one result per row (used by scrawl/check_scrawl.py)
+            let mut input = String::new();
+            std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|e| e.to_string())?;
+            let data = Json::parse(&input)?;
+            let rows = |k: &str| -> Vec<Vec<i64>> {
+                data.get(k).and_then(Json::as_array).map(|a| a.iter().map(|r| r.as_array().map(|x| x.iter().filter_map(Json::as_i64).collect()).unwrap_or_default()).collect()).unwrap_or_default()
+            };
+            let mut out = Vec::new();
+            out.push(("cadence", Json::ints(&rows("cadence").iter().filter(|r| r.len() == 8).map(|r| p::classify_cadence(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7])).collect::<Vec<_>>())));
+            out.push(("guard", Json::ints(&rows("guard").iter().filter(|r| r.len() == 5).map(|r| p::fatigue_guard(r[0], r[1], r[2], r[3], r[4])).collect::<Vec<_>>())));
+            out.push((
+                "policy",
+                Json::ints(
+                    &rows("policy")
+                        .iter()
+                        .filter(|r| r.len() == 13)
+                        .map(|r| {
+                            let mut v = [0i64; 12];
+                            v.copy_from_slice(&r[..12]);
+                            p::move_policy(&v, r[12])
+                        })
+                        .collect::<Vec<_>>(),
+                ),
+            ));
+            out.push(("pick", Json::ints(&rows("pick").iter().filter(|r| r.len() == 2 && r[1] > 0).map(|r| p::pick_index(r[0], r[1])).collect::<Vec<_>>())));
+            println!("{}", Json::obj(out).to_compact());
             Ok(0)
         }
         "library" => {

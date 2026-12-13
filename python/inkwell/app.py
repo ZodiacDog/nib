@@ -26,10 +26,12 @@ def now() -> str:
 
 
 class Journal:
-    def __init__(self, library: Library, settings: dict[str, bool] | None = None) -> None:
+    def __init__(self, library: Library, settings: dict[str, bool] | None = None,
+                 decider: P.Decider | None = None) -> None:
         self.lib = library
+        self.decider = decider
         self.settings = settings if settings is not None else storage.load_settings()
-        self.session = Session(library, 0)
+        self.session = Session(library, 0, decider=decider)
         self.id = ""
         self.created = ""
         self.status = "open"
@@ -39,7 +41,7 @@ class Journal:
     # sessions -----------------------------------------------------------------------------
     def new(self, mode: str = "mirror", seed: int | None = None) -> str:
         s = seed if seed is not None else int.from_bytes(os.urandom(4), "big")
-        self.session = Session(self.lib, s, mode)
+        self.session = Session(self.lib, s, mode, self.decider)
         self.id = new_id()
         self.created = now()
         self.status = "open"
@@ -49,7 +51,7 @@ class Journal:
     def open(self, ref: str) -> None:
         data = storage.read_session(ref)
         self.session = Session.replay(self.lib, int(data["seed"]), str(data.get("start_mode", "mirror")),
-                                      list(data.get("events", [])))
+                                      list(data.get("events", [])), self.decider)
         if data.get("opener"):
             self.session.opener = str(data["opener"])
         if data.get("mode") in P.MODES and data["mode"] != self.session.mode:

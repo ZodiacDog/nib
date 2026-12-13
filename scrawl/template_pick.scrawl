@@ -1,0 +1,49 @@
+# ═══════════════════════════════════════════════════════════════
+# Inkwell · template_pick.scrawl - which template: r mod n (SPEC section 6) · SCRAWL (ROSETTA v1.4.0)
+#
+# Inputs: R1 = r, the low 8 bits of fnv1a32("seed:turn:family")
+#         R2 = n, how many fitting, unused templates there are (1 or more)
+# yields R1 = r mod n, the index into that list (repeated subtraction)
+#
+# This copy's sample inputs yield [26].
+# Inputs are set by the host as compare-and-swap lines between
+# '# @inputs-begin' and '# @inputs-end' (SCRAWL has no immediate load).
+# Comparisons are countdown loops (SCRAWL has no subtract). R0 stays 0,
+# so 'if R0: goto L else: goto L' is an unconditional jump. R9 takes
+# the compare-and-swap results; R100 and up are scratch registers.
+# scrawl/check_scrawl.py runs this on the rosetta 1.4.0 VM and checks it
+# against python/inkwell/policy.py and rust/src/policy.rs.
+#
+# Author: Michael L. McKnight (ML) · ML Innovations Research Lab
+# Contributor: Korg (AI assistant) · MIT License
+# ═══════════════════════════════════════════════════════════════
+
+# @policy inputs=R1,R2 output=R1
+
+# @inputs-begin
+R9 = state.compare_and_swap(R1, expected=0, new=200)
+R9 = state.compare_and_swap(R2, expected=0, new=29)
+# @inputs-end
+
+mod_loop:
+state.store(addr=40, R1)
+state.store(addr=41, R2)
+# count both down together: if n runs out first (or together), r >= n
+cmp:
+if R41: goto cmp_step else: goto ge
+cmp_step:
+if R40: goto cmp_dec else: goto done
+cmp_dec:
+loop R40: goto cmp_a
+cmp_a:
+loop R41: goto cmp_b
+cmp_b:
+if R0: goto cmp else: goto cmp
+ge:
+# the countdown left r - n in R40
+state.store(addr=1, R40)
+if R0: goto mod_loop else: goto mod_loop
+
+done:
+yield R1
+halt
