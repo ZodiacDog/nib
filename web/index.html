@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Inkwell · Michael L. McKnight (ML), ML Innovations Research Lab · contributor: Korg (AI assistant) · MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkwell</title>
+<!--INKWELL:STYLE--><link rel="stylesheet" href="style.css"><!--/INKWELL:STYLE-->
+</head>
+<body>
+<header>
+  <div class="brand"><h1>Inkwell</h1><span class="tag">a journal that asks back</span></div>
+  <nav>
+    <label class="sr" for="mode">Listening mode</label>
+    <select id="mode" title="How Inkwell listens">
+      <option value="mirror">Mirror</option>
+      <option value="feynman">Feynman</option>
+      <option value="flesh_out">Flesh-Out</option>
+    </select>
+    <button id="save" title="Save now (Ctrl+S). Your session keeps going.">Save</button>
+    <button data-panel="map">Map</button>
+    <button data-panel="insights" id="insightsBtn" hidden>Insights</button>
+    <button data-panel="sessions">Sessions</button>
+    <button data-panel="settings">Settings</button>
+    <button data-panel="help">Help</button>
+  </nav>
+</header>
+<div id="resume" class="notice" hidden></div>
+<main id="journal" aria-live="polite"></main>
+<form id="composer">
+  <textarea id="entry" rows="4" placeholder="Write here. Enter sends, Shift+Enter starts a new line."></textarea>
+  <div class="row"><span id="status"></span><button type="submit">Write</button></div>
+</form>
+<aside id="panel" hidden>
+  <div class="panel-head"><h2 id="panelTitle"></h2><button id="closePanel">Close</button></div>
+  <div id="panelBody"></div>
+</aside>
+<!--INKWELL:SCRIPTS--><script src="ui.js"></script><script>InkwellUI.start(InkwellUI.serverBackend());</script><!--/INKWELL:SCRIPTS-->
+</body>
+</html>

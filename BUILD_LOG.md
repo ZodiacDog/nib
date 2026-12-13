@@ -1,0 +1,76 @@
+# Inkwell — Build Log
+
+A transparent, end-to-end record of **Inkwell** from its very first spark to final release.
+
+---
+
+## Entry 1 — The Original Spark (December 13, 2026, 11:51 AM CST)
+
+**ML's opening prompt:**
+> *"Lets build an 'ELIZA-like' system for user engagement meant to help in fleshing out thoughts and ideas. Imagine the difference in thinking about something VS thinking about something aloud while you have an interested party asking you about it and engaging while not trying to steer the conversation. This would allow users to reflect on how well they know a certain subject or how much they can flesh out an idea/thought organically. Maybe a kind of Diary/Journal that asks back. I think it could be genuinely useful and we could include a section documenting the entire build from this message to the final project."*
+
+### Initial Design Synthesis
+- Identified the real gap between modern LLMs (which steer, lecture, and take over) and 1966 ELIZA (non-steering, but stateless and repetitive).
+- Proposed a 100% local, offline, deterministic engine with concept/thread tracking, three listening modes (**Mirror**, **Feynman**, **Flesh-Out**), anti-repetition pacing, and an end-of-session **Reflection Map**.
+
+---
+
+## Entry 2 — Opt-In Cadence Sensing, Dual Interface & Naming (December 13, 2026, 12:00 PM CST)
+
+**ML's additions:**
+- **Interfaces:** Support **both** interactive CLI and local Web UI so users choose how they want to engage.
+- **Opt-in Engagement & Cadence Sensing:** Analyze *how* the user engages (typing speed, edits/backspaces, pauses before responding) to fine-tune system responses—strictly opt-in via Settings, privacy-first, never spying or storing raw keystrokes.
+- **Process:** Map the architecture out 100% first, save and review the blueprint, then build cleanly in resumable phases.
+
+---
+
+## Entry 3 — Name Locked ("Inkwell") & Opt-In Analytics Mode (December 13, 2026, 12:06 PM CST)
+
+**ML's decisions:**
+- **Name:** **Inkwell**.
+- **Opt-in Analytics Mode:** Add a dedicated opt-in mode to inspect engagement data points and measures—both to help users improve the quality of their own reflection and to give ML concrete feedback on which conversational prompts work best when tuning Inkwell.
+- **Milestone:** Complete blueprint saved at `DESIGN_BLUEPRINT.md` for final sign-off before Phase 1 implementation.
+
+---
+
+## Entry 4 — Blueprint Signed Off, Save-Anytime & Roadmap (December 13, 2026, 12:19 PM CST)
+
+**ML's decisions:**
+- Blueprint approved. Keep Inkwell user friendly and let users **save at any point**.
+- **Text first, audio later.** Audio is the natural v2 step; v1 focuses on optimizing the text experience.
+- **No video or visual persona.** ML's reasoning: video turns reflection into a conversation with another being and invites tangents. His example: *"...so when you think of- wait, did your shirt just change?"* — and an ELIZA-style system dutifully reflecting that back pulls the user away from their own thought.
+- Added Sections 9 (User-Friendliness & Save-Anytime) and 10 (Roadmap & Scope Boundaries) to the blueprint.
+
+
+---
+
+## Entry 5 — Build Begins: Four Languages (December 13, 2026, 12:27 PM CST)
+
+**ML's decisions (t308u–t310u):**
+- Inkwell is to be **complete in Python, Rust and SCRAWL**, plus **one more language**. After a look at ELIZA's own language (MAD-SLIP, which today needs an emulated IBM 7094) and the most popular modern and classic languages, ML chose **TypeScript, for user ease**: the browser version can run with nothing to install.
+- Build in resumable phases with a clean commit at the end of each: (1) library + Python, (2) Rust, (3) SCRAWL, (4) TypeScript, (5) parity suite, Code Cleaner, docs and CI. Nothing is pushed or published until ML approves.
+
+---
+
+## Entry 6 — Phase 1 Complete: Shared Library + Python (December 13, 2026, 12:54 PM CST)
+
+**Shared library (`library/prompts.json`)**
+- 12 move families, **249 hand-written templates** (20–29 per family), mode openers, and the full lexicon (stopwords, hedges, absolutes, contrasts, causes, fillers, pronoun reflections). Every build reads this one file.
+- Prompts ask open questions using only the person's own words. None give advice or opinions.
+
+**Engine contract (`docs/SPEC.md`)**
+- Wrote the language-neutral specification first, so every port follows the same rules: ASCII-only lowercasing, a fixed word-character table, ordered marker scans, integer-only arithmetic, and FNV-1a seeded template choice. No clock or randomness touches a decision.
+- Design choices made while building:
+  - Questions are reflected as questions. If an entry asks something, Inkwell hands the question back ("What do you already suspect?") instead of mirroring it as a statement.
+  - Anti-repetition: a template is never reused until every template that fits the moment has been used, and the same kind of move never comes twice in a row (except the plain "keep going" when nothing else applies).
+  - The gentle wrap-up offer waits until at least turn 5 and then shows up at most once every 8 turns.
+  - Slot text is lowercase, but "I" is always capitalized and replies start with a capital letter.
+
+**Python (`python/inkwell/`, stdlib only)**
+- The full 5-stage pipeline: analyzer (`text.py`), cadence classifier, fatigue guard and move policy (`policy.py`), library (`library.py`), engine (`engine.py`), and the Reflection Map, analytics and Markdown/CSV exports (`report.py`).
+- Save anytime (`app.py`, `storage.py`): `/save` never ends a session. Autosave after every turn uses an atomic temp-file + fsync + rename. On launch Inkwell offers to resume an unfinished session. `inkwell open <id>` resumes any session by replaying its events, so concept and thread memory come back exactly.
+- Privacy: cadence sensing, the badge and analytics all default **OFF**. When cadence sensing is off, signals are discarded before the engine sees them. Signals are cleaned to exactly four numbers. The analytics store holds numbers only, never words. The CLI's raw-terminal reader (`termios`) counts key timing and corrections but never keeps which key was pressed. On pipes or Windows it falls back to latency only.
+- CLI: `inkwell` (offers resume), `new`, `open`, `list`, `serve`, `export`, `analytics [--csv]`, `settings`, `library`, `replay`. Slash commands: `/save /mode /map /settings /set /analytics /export /new /help /quit`.
+- Web UI (`inkwell serve`): a stdlib server on 127.0.0.1 only, with a plain journal page (`web/`) shared by every build. It has a Save button and Ctrl+S, a mode menu, a Settings drawer with a one-sentence explanation beside every toggle, and Map, Insights, Sessions (Continue/New/Download) and Help panels. No avatar and no external requests. POSTs must carry `X-Inkwell: 1` and a localhost Host header, to block other sites and DNS rebinding.
+- **Measured:** 58 pytest tests pass, including a real pseudo-terminal test of the raw reader and a real HTTP server test. Line+branch coverage is **94%**. `ruff` is clean, and `mypy --strict` is clean on 12 files.
+- 13 scripted sessions (416 turns) are in `parity/sessions/`. Their Python decisions are committed as golden files in `parity/golden/` for the other builds to match.

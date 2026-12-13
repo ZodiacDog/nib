@@ -1,0 +1,63 @@
+{
+ "seed": 7,
+ "mode": "mirror",
+ "steps": [
+  {
+   "text": "Just starting to write about the week and how it went overall for everyone here."
+  },
+  {
+   "text": "The week went well and I got a lot done on the barn roof and the fence line by the creek bed.",
+   "signals": {
+    "pause_before_start_ms": 1200,
+    "typing_wpm": 48,
+    "edit_ratio_pct": 4,
+    "burst_pause_count": 0
+   }
+  },
+  {
+   "text": "It is hard to say what I mean about the fence.",
+   "signals": {
+    "pause_before_start_ms": 4000,
+    "typing_wpm": 20,
+    "edit_ratio_pct": 40,
+    "burst_pause_count": 1
+   }
+  },
+  {
+   "text": "I waited a long time before writing this one because the topic is my dad.",
+   "signals": {
+    "pause_before_start_ms": 61000,
+    "typing_wpm": 25,
+    "edit_ratio_pct": 10,
+    "burst_pause_count": 4
+   }
+  },
+  {
+   "text": "He taught me how to fix engines and how to be patient with machines and people alike over many years.",
+   "signals": {
+    "pause_before_start_ms": 2000,
+    "typing_wpm": 35,
+    "edit_ratio_pct": 8,
+    "burst_pause_count": 0
+   }
+  },
+  {
+   "text": "tired now",
+   "signals": {
+    "pause_before_start_ms": 5000,
+    "typing_wpm": 15,
+    "edit_ratio_pct": 0,
+    "burst_pause_count": 0
+   }
+  },
+  {
+   "text": "one more thought about engines and patience before bed tonight.",
+   "signals": {
+    "pause_before_start_ms": 0,
+    "typing_wpm": 0,
+    "edit_ratio_pct": 0,
+    "burst_pause_count": 0
+   }
+  }
+ ]
+}

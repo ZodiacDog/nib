@@ -1,0 +1,39 @@
+{
+ "seed": 99,
+ "mode": "mirror",
+ "steps": [
+  {
+   "text": "I think my farm work always gets in the way of my research, but winter gives me time."
+  },
+  {
+   "mode": "feynman"
+  },
+  {
+   "text": "Entropy is a measure of disorder in a system."
+  },
+  {
+   "text": "Well, there are more disordered arrangements than ordered ones, so a system drifts toward them."
+  },
+  {
+   "mode": "flesh_out"
+  },
+  {
+   "text": "I want to build a seed library for our county so farmers can swap heirloom seeds."
+  },
+  {
+   "text": "Nobody would pay for it, but grants exist for this kind of thing."
+  },
+  {
+   "mode": "mirror"
+  },
+  {
+   "text": "Why do I keep putting it off?"
+  },
+  {
+   "mode": "mirror"
+  },
+  {
+   "text": "I guess the simple answer is that I build things that help people think."
+  }
+ ]
+}

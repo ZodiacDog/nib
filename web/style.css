@@ -1,0 +1,33 @@
+/* Inkwell: a plain, quiet journal page. No avatar, no persona, no external fonts or requests. */
+:root { --ink:#1f2328; --muted:#5b6470; --paper:#fbfaf7; --line:#e3e0d8; --accent:#2f5d8a; }
+@media (prefers-color-scheme: dark) { :root { --ink:#e6e3dc; --muted:#a39f97; --paper:#1b1c1e; --line:#34363a; --accent:#8db4dd; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font: 18px/1.6 Georgia, "Times New Roman", serif; }
+header { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:space-between; max-width:46rem; margin:0 auto; padding:1rem 1rem .5rem; border-bottom:1px solid var(--line); }
+h1 { font-size:1.4rem; margin:0; display:inline; } .tag { color:var(--muted); font-style:italic; margin-left:.5rem; font-size:.95rem; }
+nav { display:flex; flex-wrap:wrap; gap:.35rem; }
+button, select { font: 15px system-ui, sans-serif; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:6px; padding:.3rem .65rem; cursor:pointer; }
+button:hover, select:hover { border-color:var(--accent); }
+button[type=submit] { background:var(--accent); color:var(--paper); border-color:var(--accent); }
+main { max-width:46rem; margin:0 auto; padding:1rem 1rem 14rem; }
+.you { white-space:pre-wrap; margin:1.2rem 0 .4rem; }
+.ink { color:var(--muted); font-style:italic; margin:.2rem 0 1rem; padding-left:1rem; border-left:2px solid var(--line); }
+.modechange { color:var(--muted); font: 14px system-ui, sans-serif; text-align:center; margin:1rem 0; }
+.badge { font: 13px system-ui, sans-serif; color:var(--muted); margin:.1rem 0 .3rem 1rem; }
+#composer { position:fixed; left:0; right:0; bottom:0; background:var(--paper); border-top:1px solid var(--line); padding:.6rem 1rem .8rem; }
+#composer textarea { display:block; width:100%; max-width:44rem; margin:0 auto; font:inherit; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:8px; padding:.6rem .8rem; resize:vertical; }
+#composer .row { max-width:44rem; margin:.4rem auto 0; display:flex; justify-content:space-between; align-items:center; }
+#status { font: 13px system-ui, sans-serif; color:var(--muted); }
+.notice { max-width:44rem; margin:1rem auto 0; padding:.7rem 1rem; border:1px solid var(--line); border-radius:8px; font: 15px system-ui, sans-serif; }
+.notice button { margin-left:.5rem; }
+aside#panel { position:fixed; top:0; right:0; bottom:0; width:min(30rem, 100%); overflow:auto; background:var(--paper); border-left:1px solid var(--line); padding:1rem 1.2rem 2rem; font: 15px/1.5 system-ui, sans-serif; box-shadow:-4px 0 18px rgba(0,0,0,.08); }
+.panel-head { display:flex; justify-content:space-between; align-items:center; }
+.panel-head h2 { font-size:1.15rem; margin:.2rem 0; }
+.setting { border-bottom:1px solid var(--line); padding:.7rem 0; }
+.setting label { font-weight:600; display:flex; gap:.5rem; align-items:center; cursor:pointer; }
+.setting p { margin:.2rem 0 0 1.6rem; color:var(--muted); }
+table { border-collapse:collapse; width:100%; margin:.5rem 0 1rem; } td, th { text-align:left; padding:.2rem .4rem; border-bottom:1px solid var(--line); font-size:14px; }
+h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-left:1.2rem; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+.session-row { display:flex; justify-content:space-between; gap:.5rem; align-items:center; padding:.4rem 0; border-bottom:1px solid var(--line); }
+.session-row small { color:var(--muted); display:block; }

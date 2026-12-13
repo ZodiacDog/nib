@@ -1,0 +1,36 @@
+{
+ "seed": 13,
+ "mode": "feynman",
+ "steps": [
+  {
+   "text": "Entropy is a measure of disorder in a system."
+  },
+  {
+   "text": "It always increases because of probability."
+  },
+  {
+   "text": "Well, there are more disordered arrangements than ordered ones, so a system drifts toward them."
+  },
+  {
+   "text": "I think a cold cup of coffee warming to room temperature is an example."
+  },
+  {
+   "text": "Hmm, actually the coffee cools down. Heat flows from hot to cold."
+  },
+  {
+   "text": "The microstates are the different ways the molecules can be arranged."
+  },
+  {
+   "text": "I'm not sure how temperature fits in exactly."
+  },
+  {
+   "text": "Temperature is how much entropy changes when you add a little energy, I believe."
+  },
+  {
+   "text": "So entropy and energy are linked through temperature."
+  },
+  {
+   "text": "Can entropy ever decrease?"
+  }
+ ]
+}
