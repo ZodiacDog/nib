@@ -18,6 +18,8 @@ Nib is written four times, and the four versions behave identically: **Python**,
 **TypeScript** (including a browser page that needs nothing installed) and **SCRAWL**, where every decision is
 made by SCRAWL programs on the rosetta VM. Pick whichever suits you.
 
+See it in action: [docs/DEMO.md](docs/DEMO.md).
+
 ## What it does
 
 - **Three listening modes**, switchable at any time: *Mirror* (reflects you back), *Feynman* (asks you to
