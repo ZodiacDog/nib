@@ -11,8 +11,7 @@ into the output. The sample topic is light on purpose: learning to bake sourdoug
 
 ![Nib terminal demo](demo/nib-demo.gif)
 
-Also available as a video: [demo/nib-demo.mp4](demo/nib-demo.mp4). Copies of both are also at
-`/workspace/nib-demo/nib-demo.gif` and `/workspace/nib-demo/nib-demo.mp4`.
+Also available as a video: [demo/nib-demo.mp4](demo/nib-demo.mp4).
 
 What happens in the recording:
 

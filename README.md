@@ -18,7 +18,9 @@ Nib is written four times, and the four versions behave identically: **Python**,
 **TypeScript** (including a browser page that needs nothing installed) and **SCRAWL**, where every decision is
 made by SCRAWL programs on the rosetta VM. Pick whichever suits you.
 
-See it in action: [docs/DEMO.md](docs/DEMO.md).
+![Nib terminal demo: it asks back, a mode switch, the context window, save and resume](docs/demo/nib-demo.gif)
+
+See it in action: [docs/DEMO.md](docs/DEMO.md), with screenshots of the browser page.
 
 ## What it does
 
