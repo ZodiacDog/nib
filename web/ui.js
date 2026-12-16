@@ -115,7 +115,10 @@
         .then(function () { busy = false; meter.reset(); entry.focus(); });
     }
     function save() {
-      return backend.save().then(function (r) { setStatus(r.message || "Saved. Keep writing whenever you like."); })
+      return backend.save().then(function (r) {
+        if (r.download) download(r.download.name, r.download.mime, r.download.text);
+        setStatus(r.message || "Saved. Keep writing whenever you like.");
+      })
         .catch(function (e) { setStatus("Save failed: " + e.message); });
     }
 
@@ -205,6 +208,17 @@
           b.onclick = function () { backend.exportFile(fmt).then(function (f) { download(f.name, f.mime, f.text); }); };
           body.appendChild(document.createTextNode(" ")); body.appendChild(b);
         });
+        if (backend.importFile) {
+          var pick = el("input"); pick.type = "file"; pick.accept = ".json,application/json"; pick.hidden = true;
+          pick.onchange = function () {
+            var f = pick.files && pick.files[0]; if (!f) return;
+            f.text().then(function (txt) { return backend.importFile(txt); })
+              .then(function () { panel.hidden = true; return load(); })
+              .catch(function (e) { setStatus("Could not open that file: " + e.message); });
+          };
+          var ob = el("button", "", "Open a saved file"); ob.onclick = function () { pick.click(); };
+          body.appendChild(document.createTextNode(" ")); body.appendChild(ob); body.appendChild(pick);
+        }
         backend.sessions().then(function (r) {
           body.appendChild(el("h3", "", "Saved sessions"));
           if (!r.sessions.length) body.appendChild(el("p", "", "Nothing saved yet."));

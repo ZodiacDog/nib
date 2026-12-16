@@ -1,0 +1,26 @@
+{
+  "name": "inkwell-ts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Inkwell (TypeScript): the engine, a Node CLI, and a no-install browser journal.",
+  "license": "MIT",
+  "author": "Michael L. McKnight (ML Innovations Research Lab); contributor: Korg (AI assistant)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "bin": {
+    "inkwell-ts": "src/node/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts",
+    "build:web": "node scripts/build-web.mjs",
+    "cli": "node src/node/cli.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  }
+}

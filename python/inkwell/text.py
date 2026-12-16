@@ -81,7 +81,7 @@ def scan(tokens: list[str], markers: list[list[str]]) -> list[tuple[int, int]]:
     i = 0
     while i < len(tokens):
         for m, phrase in enumerate(markers):
-            if tokens[i:i + len(phrase)] == phrase:
+            if phrase and tokens[i:i + len(phrase)] == phrase:
                 hits.append((i, m))
                 i += len(phrase)
                 break

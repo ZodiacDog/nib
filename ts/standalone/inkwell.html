@@ -1,0 +1,2231 @@
+<!doctype html>
+<!-- Built by ts/scripts/build-web.mjs - do not edit by hand. Inkwell · Michael L. McKnight (ML), ML Innovations Research Lab · contributor: Korg (AI assistant) · MIT -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inkwell</title>
+<style>
+/* Inkwell: a plain, quiet journal page. No avatar, no persona, no external fonts or requests. */
+:root { --ink:#1f2328; --muted:#5b6470; --paper:#fbfaf7; --line:#e3e0d8; --accent:#2f5d8a; }
+@media (prefers-color-scheme: dark) { :root { --ink:#e6e3dc; --muted:#a39f97; --paper:#1b1c1e; --line:#34363a; --accent:#8db4dd; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--paper); color:var(--ink); font: 18px/1.6 Georgia, "Times New Roman", serif; }
+header { display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:space-between; max-width:46rem; margin:0 auto; padding:1rem 1rem .5rem; border-bottom:1px solid var(--line); }
+h1 { font-size:1.4rem; margin:0; display:inline; } .tag { color:var(--muted); font-style:italic; margin-left:.5rem; font-size:.95rem; }
+nav { display:flex; flex-wrap:wrap; gap:.35rem; }
+button, select { font: 15px system-ui, sans-serif; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:6px; padding:.3rem .65rem; cursor:pointer; }
+button:hover, select:hover { border-color:var(--accent); }
+button[type=submit] { background:var(--accent); color:var(--paper); border-color:var(--accent); }
+main { max-width:46rem; margin:0 auto; padding:1rem 1rem 14rem; }
+.you { white-space:pre-wrap; margin:1.2rem 0 .4rem; }
+.ink { color:var(--muted); font-style:italic; margin:.2rem 0 1rem; padding-left:1rem; border-left:2px solid var(--line); }
+.modechange { color:var(--muted); font: 14px system-ui, sans-serif; text-align:center; margin:1rem 0; }
+.badge { font: 13px system-ui, sans-serif; color:var(--muted); margin:.1rem 0 .3rem 1rem; }
+#composer { position:fixed; left:0; right:0; bottom:0; background:var(--paper); border-top:1px solid var(--line); padding:.6rem 1rem .8rem; }
+#composer textarea { display:block; width:100%; max-width:44rem; margin:0 auto; font:inherit; color:var(--ink); background:transparent; border:1px solid var(--line); border-radius:8px; padding:.6rem .8rem; resize:vertical; }
+#composer .row { max-width:44rem; margin:.4rem auto 0; display:flex; justify-content:space-between; align-items:center; }
+#status { font: 13px system-ui, sans-serif; color:var(--muted); }
+.notice { max-width:44rem; margin:1rem auto 0; padding:.7rem 1rem; border:1px solid var(--line); border-radius:8px; font: 15px system-ui, sans-serif; }
+.notice button { margin-left:.5rem; }
+aside#panel { position:fixed; top:0; right:0; bottom:0; width:min(30rem, 100%); overflow:auto; background:var(--paper); border-left:1px solid var(--line); padding:1rem 1.2rem 2rem; font: 15px/1.5 system-ui, sans-serif; box-shadow:-4px 0 18px rgba(0,0,0,.08); }
+.panel-head { display:flex; justify-content:space-between; align-items:center; }
+.panel-head h2 { font-size:1.15rem; margin:.2rem 0; }
+.setting { border-bottom:1px solid var(--line); padding:.7rem 0; }
+.setting label { font-weight:600; display:flex; gap:.5rem; align-items:center; cursor:pointer; }
+.setting p { margin:.2rem 0 0 1.6rem; color:var(--muted); }
+table { border-collapse:collapse; width:100%; margin:.5rem 0 1rem; } td, th { text-align:left; padding:.2rem .4rem; border-bottom:1px solid var(--line); font-size:14px; }
+h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-left:1.2rem; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+.session-row { display:flex; justify-content:space-between; gap:.5rem; align-items:center; padding:.4rem 0; border-bottom:1px solid var(--line); }
+.session-row small { color:var(--muted); display:block; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><h1>Inkwell</h1><span class="tag">a journal that asks back</span></div>
+  <nav>
+    <label class="sr" for="mode">Listening mode</label>
+    <select id="mode" title="How Inkwell listens">
+      <option value="mirror">Mirror</option>
+      <option value="feynman">Feynman</option>
+      <option value="flesh_out">Flesh-Out</option>
+    </select>
+    <button id="save" title="Save now (Ctrl+S). Your session keeps going.">Save</button>
+    <button data-panel="map">Map</button>
+    <button data-panel="insights" id="insightsBtn" hidden>Insights</button>
+    <button data-panel="sessions">Sessions</button>
+    <button data-panel="settings">Settings</button>
+    <button data-panel="help">Help</button>
+  </nav>
+</header>
+<div id="resume" class="notice" hidden></div>
+<main id="journal" aria-live="polite"></main>
+<form id="composer">
+  <textarea id="entry" rows="4" placeholder="Write here. Enter sends, Shift+Enter starts a new line."></textarea>
+  <div class="row"><span id="status"></span><button type="submit">Write</button></div>
+</form>
+<aside id="panel" hidden>
+  <div class="panel-head"><h2 id="panelTitle"></h2><button id="closePanel">Close</button></div>
+  <div id="panelBody"></div>
+</aside>
+<script>
+/* Inkwell web journal (shared by the Python, Rust and TypeScript builds).
+ * Michael L. McKnight (ML), ML Innovations Research Lab - contributor: Korg (AI assistant) - MIT
+ *
+ * Opt-in cadence sensing: when the user turns it on, this page counts key timing in memory
+ * (when a key was pressed, and whether it was a correction). It never records which key.
+ * On submit it sends four aggregate numbers and resets. Nothing else leaves the text box.
+ */
+(function () {
+  "use strict";
+  var MODES = { mirror: "Mirror", feynman: "Feynman", flesh_out: "Flesh-Out" };
+  var BURST_PAUSE_MS = 2500;
+
+  function serverBackend() {
+    function call(path, body) {
+      var opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Inkwell": "1" }, body: JSON.stringify(body) };
+      return fetch(path, opts).then(function (r) {
+        return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ("HTTP " + r.status)); return j; });
+      });
+    }
+    return {
+      state: function () { return call("/api/state"); },
+      turn: function (text, signals) { return call("/api/turn", { text: text, signals: signals }); },
+      setMode: function (m) { return call("/api/mode", { mode: m }); },
+      setSetting: function (k, v) { return call("/api/settings", { key: k, value: v }); },
+      save: function () { return call("/api/save", {}); },
+      newSession: function (m) { return call("/api/new", { mode: m }); },
+      openSession: function (id) { return call("/api/open", { id: id }); },
+      sessions: function () { return call("/api/sessions"); },
+      map: function () { return call("/api/map"); },
+      analytics: function () { return call("/api/analytics"); },
+      exportFile: function (fmt) { return call("/api/export?format=" + encodeURIComponent(fmt)); }
+    };
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+
+  function Meter() { this.reset(); }
+  Meter.prototype.reset = function () { this.prompt = performance.now(); this.first = -1; this.last = -1; this.keys = 0; this.deletes = 0; this.bursts = 0; };
+  Meter.prototype.key = function (correction) {
+    var t = performance.now();
+    if (this.first < 0) this.first = t; else if (t - this.last > BURST_PAUSE_MS) this.bursts++;
+    this.last = t; this.keys++; if (correction) this.deletes++;
+  };
+  Meter.prototype.finish = function (words) {
+    var t = performance.now();
+    if (this.first < 0) return { pause_before_start_ms: Math.round(t - this.prompt), typing_wpm: 0, edit_ratio_pct: 0, burst_pause_count: 0 };
+    var span = Math.max(1, t - this.first);
+    return { pause_before_start_ms: Math.round(this.first - this.prompt), typing_wpm: Math.floor(words * 60000 / span),
+             edit_ratio_pct: this.keys ? Math.floor(this.deletes * 100 / this.keys) : 0, burst_pause_count: this.bursts };
+  };
+
+  function download(name, mime, text) {
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+    a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  function start(backend) {
+    var $ = function (id) { return document.getElementById(id); };
+    var journal = $("journal"), entry = $("entry"), status = $("status"), panel = $("panel");
+    var state = null, meter = new Meter(), busy = false;
+
+    function setStatus(text) { status.textContent = text; }
+    function badgeText(b) {
+      return "What Inkwell noticed: " + Math.floor(b.pause_before_start_ms / 1000) + "s before you started, " + b.typing_wpm +
+        " wpm, " + b.edit_ratio_pct + "% corrections, " + b.burst_pause_count + " long pauses, length " + b.length_vs_usual_pct +
+        "% of usual (" + b.state.toLowerCase() + ")";
+    }
+    function addTurn(t) {
+      journal.appendChild(el("p", "you", t.text));
+      if (t.badge) journal.appendChild(el("div", "badge", badgeText(t.badge)));
+      journal.appendChild(el("p", "ink", t.reply));
+    }
+    function render() {
+      journal.textContent = "";
+      journal.appendChild(el("p", "ink", state.session.opener));
+      state.session.entries.forEach(function (e) {
+        if (e.kind === "mode") journal.appendChild(el("div", "modechange", "Switched to " + MODES[e.mode] + " mode"));
+        else addTurn(e);
+      });
+      $("mode").value = state.session.mode;
+      $("insightsBtn").hidden = !state.settings.analytics_mode;
+      var resume = $("resume"); resume.textContent = ""; resume.hidden = true;
+      if (state.session.entries.length === 0 && state.unfinished && state.unfinished.length) {
+        var u = state.unfinished[0];
+        resume.appendChild(document.createTextNode("You have an unfinished entry (" + u.turns + " entries" + (u.preview ? ": \u201c" + u.preview + "\u2026\u201d" : "") + "). "));
+        var b = el("button", "", "Continue it"); b.onclick = function () { backend.openSession(u.id).then(load); };
+        var n = el("button", "", "Start fresh"); n.onclick = function () { resume.hidden = true; };
+        resume.appendChild(b); resume.appendChild(n); resume.hidden = false;
+      }
+      window.scrollTo(0, document.body.scrollHeight);
+      meter.reset();
+    }
+    function load() { return backend.state().then(function (s) { state = s; render(); setStatus(s.settings.auto_save_journal ? "Autosave is on" : "Autosave is off - use Save or Ctrl+S"); }); }
+
+    function submit() {
+      var text = entry.value.trim();
+      if (!text || busy) return;
+      busy = true;
+      var signals = state.settings.cadence_sensing ? meter.finish(text.split(/\s+/).length) : null;
+      backend.turn(text, signals).then(function (r) {
+        entry.value = "";
+        $("resume").hidden = true;
+        addTurn({ text: text, reply: r.reply, badge: r.badge });
+        state.session.entries.push({ kind: "turn", text: text, reply: r.reply, badge: r.badge });
+        setStatus(state.settings.auto_save_journal ? "Autosaved" : "Not saved yet - Save or Ctrl+S");
+        window.scrollTo(0, document.body.scrollHeight);
+      }).catch(function (e) { setStatus("Could not reach Inkwell: " + e.message + ". Your text is still in the box."); })
+        .then(function () { busy = false; meter.reset(); entry.focus(); });
+    }
+    function save() {
+      return backend.save().then(function (r) {
+        if (r.download) download(r.download.name, r.download.mime, r.download.text);
+        setStatus(r.message || "Saved. Keep writing whenever you like.");
+      })
+        .catch(function (e) { setStatus("Save failed: " + e.message); });
+    }
+
+    entry.addEventListener("keydown", function (ev) {
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === "s" || ev.key === "S")) { ev.preventDefault(); save(); return; }
+      if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); submit(); return; }
+      if (!state || !state.settings.cadence_sensing || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.key === "Backspace" || ev.key === "Delete") meter.key(true);
+      else if (ev.key.length === 1) meter.key(false);
+    });
+    document.addEventListener("keydown", function (ev) {
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === "s" || ev.key === "S") && ev.target !== entry) { ev.preventDefault(); save(); }
+      if (ev.key === "Escape") panel.hidden = true;
+    });
+    $("composer").addEventListener("submit", function (ev) { ev.preventDefault(); submit(); });
+    $("save").onclick = save;
+    $("mode").onchange = function () {
+      var m = $("mode").value;
+      backend.setMode(m).then(function (r) {
+        journal.appendChild(el("div", "modechange", "Switched to " + MODES[m] + " mode"));
+        journal.appendChild(el("p", "ink", r.opener));
+        state.session.mode = m; state.session.entries.push({ kind: "mode", mode: m });
+        window.scrollTo(0, document.body.scrollHeight); entry.focus();
+      });
+    };
+    $("closePanel").onclick = function () { panel.hidden = true; entry.focus(); };
+    Array.prototype.forEach.call(document.querySelectorAll("[data-panel]"), function (b) {
+      b.onclick = function () { openPanel(b.getAttribute("data-panel")); };
+    });
+
+    function list(parent, title, items) {
+      parent.appendChild(el("h3", "", title));
+      var ul = el("ul");
+      (items.length ? items : ["(none yet)"]).forEach(function (i) { ul.appendChild(el("li", "", i)); });
+      parent.appendChild(ul);
+    }
+    function table(parent, cols, rows) {
+      var t = el("table"), tr = el("tr");
+      cols.forEach(function (c) { tr.appendChild(el("th", "", c[1])); }); t.appendChild(tr);
+      rows.forEach(function (r) { var row = el("tr"); cols.forEach(function (c) { row.appendChild(el("td", "", String(r[c[0]]))); }); t.appendChild(row); });
+      parent.appendChild(t);
+    }
+    function openPanel(name) {
+      var body = $("panelBody"); body.textContent = ""; panel.hidden = false;
+      var title = $("panelTitle");
+      if (name === "settings") {
+        title.textContent = "Settings";
+        body.appendChild(el("p", "", "Everything stays on this computer. Nothing is sent anywhere."));
+        Object.keys(state.labels).forEach(function (k) {
+          var box = el("div", "setting"), lab = el("label"), cb = document.createElement("input");
+          cb.type = "checkbox"; cb.checked = !!state.settings[k];
+          cb.onchange = function () { backend.setSetting(k, cb.checked).then(function () { state.settings[k] = cb.checked; $("insightsBtn").hidden = !state.settings.analytics_mode; meter.reset(); }); };
+          lab.appendChild(cb); lab.appendChild(document.createTextNode(state.labels[k]));
+          box.appendChild(lab); box.appendChild(el("p", "", state.help[k])); body.appendChild(box);
+        });
+      } else if (name === "map") {
+        title.textContent = "Reflection Map";
+        backend.map().then(function (m) {
+          body.appendChild(el("p", "", "Drawn only from what you wrote."));
+          list(body, "What you kept coming back to", m.top_concepts.map(function (c) { return c.concept + " (" + c.turns + " entries)"; }));
+          list(body, "Threads you left open", m.unresolved_threads.map(function (c) { return c.concept; }));
+          list(body, "Where you hedged", m.hedged_claims);
+          list(body, "Where you spoke in absolutes", m.absolute_claims);
+          list(body, "Questions you asked yourself", m.questions_you_asked);
+        });
+      } else if (name === "insights") {
+        title.textContent = "Session insights";
+        backend.analytics().then(function (a) {
+          var s = a.summary;
+          body.appendChild(el("p", "", s.turns + " entries, " + s.words + " words, " + s.unique_concepts + " ideas. " + s.revisit_rate_pct +
+            "% of mentions returned to an earlier idea. Hedging per 100 words: " + s.hedges_per_100_words_first_half + " early, " +
+            s.hedges_per_100_words_second_half + " later. Open threads: " + s.open_threads + "."));
+          if (state.settings.cadence_sensing) {
+            table(body, [["state", "Rhythm"], ["n", "Entries"]], Object.keys(s.cadence_counts).map(function (k) { return { state: k.toLowerCase(), n: s.cadence_counts[k] }; }));
+          }
+          body.appendChild(el("h3", "", "Which questions drew you out"));
+          table(body, [["family", "Kind of question"], ["uses", "Asked"], ["avg_next_words", "Avg words next"], ["stall_rate_pct", "Stalls %"]], a.families);
+          var c = el("button", "", "Download CSV"); c.onclick = function () { backend.exportFile("csv").then(function (f) { download(f.name, f.mime, f.text); }); };
+          body.appendChild(c);
+        });
+      } else if (name === "sessions") {
+        title.textContent = "Sessions";
+        var nb = el("button", "", "Start a new session"); nb.onclick = function () { backend.newSession($("mode").value).then(function () { panel.hidden = true; return load(); }); };
+        body.appendChild(nb);
+        ["md", "json"].forEach(function (fmt) {
+          var b = el("button", "", fmt === "md" ? "Download as Markdown" : "Download as JSON");
+          b.onclick = function () { backend.exportFile(fmt).then(function (f) { download(f.name, f.mime, f.text); }); };
+          body.appendChild(document.createTextNode(" ")); body.appendChild(b);
+        });
+        if (backend.importFile) {
+          var pick = el("input"); pick.type = "file"; pick.accept = ".json,application/json"; pick.hidden = true;
+          pick.onchange = function () {
+            var f = pick.files && pick.files[0]; if (!f) return;
+            f.text().then(function (txt) { return backend.importFile(txt); })
+              .then(function () { panel.hidden = true; return load(); })
+              .catch(function (e) { setStatus("Could not open that file: " + e.message); });
+          };
+          var ob = el("button", "", "Open a saved file"); ob.onclick = function () { pick.click(); };
+          body.appendChild(document.createTextNode(" ")); body.appendChild(ob); body.appendChild(pick);
+        }
+        backend.sessions().then(function (r) {
+          body.appendChild(el("h3", "", "Saved sessions"));
+          if (!r.sessions.length) body.appendChild(el("p", "", "Nothing saved yet."));
+          r.sessions.forEach(function (s) {
+            var row = el("div", "session-row"), info = el("div");
+            info.appendChild(document.createTextNode(s.preview || "(empty)"));
+            info.appendChild(el("small", "", s.updated.slice(0, 16).replace("T", " ") + " - " + s.turns + " entries - " + MODES[s.mode] + (s.status === "open" ? " - unfinished" : "")));
+            var b = el("button", "", "Continue"); b.onclick = function () { backend.openSession(s.id).then(function () { panel.hidden = true; return load(); }); };
+            row.appendChild(info); row.appendChild(b); body.appendChild(row);
+          });
+        });
+      } else {
+        title.textContent = "Help";
+        [["Write", "Type whatever is on your mind and press Enter. Inkwell asks back using only your own words. It won't give advice or opinions."],
+         ["Save anytime", "Press Save or Ctrl+S. Saving never ends your session. With autosave on, every reply is saved too."],
+         ["Modes", "Mirror reflects your words back. Feynman helps you test how well you can explain something. Flesh-Out helps an idea grow."],
+         ["Map", "Shows what you kept coming back to, threads you left open, where you hedged, and questions you asked yourself."],
+         ["Privacy", "Inkwell runs only on this computer. Typing-rhythm sensing and insights are off unless you turn them on."]
+        ].forEach(function (p) { body.appendChild(el("h3", "", p[0])); body.appendChild(el("p", "", p[1])); });
+      }
+    }
+
+    load().then(function () { entry.focus(); }).catch(function (e) { setStatus("Could not start: " + e.message); });
+  }
+
+  window.InkwellUI = { start: start, serverBackend: serverBackend, Meter: Meter };
+})();
+</script>
+<script>
+"use strict";
+var InkwellBrowser = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+  var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
+
+  // src/browser/main.ts
+  var main_exports = {};
+  __export(main_exports, {
+    LocalStore: () => LocalStore,
+    makeBackend: () => makeBackend,
+    pickStorage: () => pickStorage,
+    start: () => start
+  });
+
+  // ../library/prompts.json
+  var prompts_default = {
+    format: "inkwell-library/1",
+    version: "1.0.0",
+    note: "Shared by the Python, Rust, SCRAWL-host and TypeScript builds of Inkwell. Edit freely; keep the slot names {concept} {reflected} {question} {thread} {hedge} {absolute} {tension} {cause}. Templates with {question} are used only, and always, for a REFLECT_PHRASE reply to an entry that asks a question.",
+    families: [
+      {
+        id: 0,
+        key: "LIGHT_CONTINUATION",
+        label: "Light continuation",
+        purpose: "Stay out of the way while the thought is moving.",
+        templates: [
+          "Keep going.",
+          "Say more about that.",
+          "Go on, I'm listening.",
+          "And then?",
+          "What comes next for you?",
+          "Keep following that.",
+          "Take it further, if you want to.",
+          "What else is there?",
+          "Mm. Keep writing.",
+          "Where does that go from here?",
+          "Stay with that a little longer.",
+          "Follow that wherever it goes.",
+          "Tell me more.",
+          "What's the next piece?",
+          "Is there more to it?",
+          "Keep pulling on that thread.",
+          "You can keep going.",
+          "Say a bit more about {concept}.",
+          "What else comes up around {concept}?",
+          "Keep going with {concept}.",
+          "What's underneath that, if anything?"
+        ]
+      },
+      {
+        id: 1,
+        key: "REFLECT_PHRASE",
+        label: "Reflection",
+        purpose: "Hand the person's own words (or own question) back so they can hear them.",
+        templates: [
+          `"{reflected}." What's it like to see that written down?`,
+          'You wrote "{reflected}." What stands out to you in that?',
+          '"{reflected}" - say more about that.',
+          '"{reflected}." What does that mean to you?',
+          `I'm hearing "{reflected}." Is that the heart of it?`,
+          '"{reflected}." Where does that come from?',
+          'You said "{reflected}." What do you notice when you read it back?',
+          '"{reflected}." Which part of that matters most?',
+          `Let's stay with "{reflected}" for a moment. What's there?`,
+          '"{reflected}" - how long has that been true?',
+          `You put it as "{reflected}." Is that how you'd say it to a friend?`,
+          '"{reflected}." What would you add to that sentence?',
+          'Reading back "{reflected}" - does it still feel right?',
+          `"{reflected}." What's the feeling that goes with it?`,
+          '"{reflected}." Tell me more about that.',
+          'When you say "{reflected}," what do you picture?',
+          '"{reflected}." Is there a word in there that carries extra weight?',
+          '"{reflected}." What happens if you sit with that?',
+          '"{reflected}." How did you arrive there?',
+          'You wrote "{reflected}." Is that the whole of it, or part of it?',
+          `You asked, "{question}?" What's your first honest guess?`,
+          '"{question}?" What would you answer, if you had to?',
+          `That's a real question: "{question}?" What makes it hard to answer?`,
+          '"{question}?" What do you already suspect?',
+          '"{question}?" What would change if you knew the answer?',
+          '"{question}?" How long has that question been with you?',
+          '"{question}?" Which part of the question matters most to you?',
+          `You're asking "{question}?" Where would you start looking?`
+        ]
+      },
+      {
+        id: 2,
+        key: "PROBE_HEDGE",
+        label: "Hedge probe",
+        purpose: "Gently notice uncertainty words like maybe, I think, probably.",
+        templates: [
+          'You said "{hedge}." What would make you more sure?',
+          `"{hedge}" - what's the part you're not certain about?`,
+          `I noticed "{hedge}." What's holding back the full statement?`,
+          'If you dropped the "{hedge}," how would the sentence read?',
+          '"{hedge}" - is that doubt about the facts, or about how you feel?',
+          'What would you need to know to stop saying "{hedge}"?',
+          `There's a "{hedge}" in there. What sits behind it?`,
+          `You hedged a little with "{hedge}." What's the other possibility?`,
+          "How sure are you, really, on a scale you'd trust?",
+          "What part of this do you actually know, and what part are you guessing?",
+          "If a friend asked you to commit to one answer, what would you say?",
+          "What would change your mind about this?",
+          '"{hedge}" - is that caution, or something else?',
+          "Which part feels solid, and which part feels shaky?",
+          "What evidence do you have so far, in your own experience?",
+          "If you had to bet on it, which way would you lean?",
+          "What would it take for this to feel certain?",
+          `"{hedge}" - whose voice is that, yours or someone else's?`,
+          "What's the version of this you'd say without any softening?",
+          "What makes this hard to say outright?"
+        ]
+      },
+      {
+        id: 3,
+        key: "PROBE_ABSOLUTE",
+        label: "Absolute probe",
+        purpose: "Gently test words like always, never, everyone.",
+        templates: [
+          'You said "{absolute}." Can you think of an exception?',
+          '"{absolute}" - is that true every single time?',
+          '"{absolute}" is a strong word. Does it fit exactly?',
+          `When was the last time it wasn't "{absolute}"?`,
+          'What would it mean if it were only mostly "{absolute}"?',
+          '"{absolute}" - where does the edge of that sit?',
+          "Has there ever been a time that broke the pattern?",
+          '"{absolute}" - does it feel that way, or is it that way?',
+          'Who or what might be the exception to "{absolute}"?',
+          'If you replaced "{absolute}" with "often," does the sentence still feel true?',
+          `What's it like to say "{absolute}" about this?`,
+          '"{absolute}" - how did it come to feel so complete?',
+          "Is there any situation where this doesn't hold?",
+          "What would you notice if this were a little less fixed?",
+          '"{absolute}" - is that the whole picture?',
+          'Where did the word "{absolute}" come from just now?',
+          "Picture the strongest counterexample. What is it?",
+          'How would you test whether "{absolute}" is accurate?',
+          'Does "{absolute}" describe this, or how it feels right now?',
+          `What happens to the thought if it's not quite "{absolute}"?`
+        ]
+      },
+      {
+        id: 4,
+        key: "MIRROR_CONTRAST",
+        label: "Contrast mirror",
+        purpose: "Hold up a tension the person named with but, however, yet.",
+        templates: [
+          `There's a "but" in there: "{tension}." What's pulling in each direction?`,
+          'On one side, what you started with; on the other, "{tension}." Which feels heavier?',
+          '"{tension}" - how do those two parts sit together for you?',
+          'You turned a corner with "{tension}." What made you turn it?',
+          "Both things seem true at once. What's it like to hold both?",
+          '"{tension}" - is that a conflict, or just two sides of the same thing?',
+          `What would happen if "{tension}" weren't there?`,
+          '"{tension}." Which half of the sentence do you believe more?',
+          "There's some tension here. Where do you feel it most?",
+          '"{tension}" - which side gets more of your attention lately?',
+          "If the two sides could talk to each other, what would they say?",
+          '"{tension}." What sits in the middle of those two?',
+          "How long have these two things been in tension?",
+          '"{tension}" - does one of these need to win?',
+          "What would it look like to honor both sides?",
+          '"{tension}." Which part surprised you as you wrote it?',
+          `Is "{tension}" the part that matters most, or the part that's easier to say?`,
+          'You held one thing and then "{tension}." What connects them?',
+          "What's at stake in the gap between those two?",
+          '"{tension}" - is this a new tension or an old one?'
+        ]
+      },
+      {
+        id: 5,
+        key: "BRIDGE_THREAD",
+        label: "Thread bridge",
+        purpose: "Reconnect to something the person raised earlier and moved past.",
+        templates: [
+          "Earlier you mentioned {thread}. Does that connect to this?",
+          "You brought up {thread} a while back. Where does it fit now?",
+          "I'm remembering {thread} from earlier. Is it still part of this?",
+          "Does any of this touch on {thread}, which you mentioned before?",
+          "You moved past {thread} earlier. Did you want to come back to it?",
+          "How does this sit next to what you said about {thread}?",
+          "{thread} came up a few times earlier. Is it related?",
+          "Is {thread} still on your mind, or has it settled?",
+          "You were talking about {thread} before. What happened to that thought?",
+          "Does {thread} look any different now?",
+          "Is there a link between this and {thread}?",
+          "Earlier, {thread} seemed important. Is it still?",
+          "If you put this next to {thread}, what do you notice?",
+          "Did {thread} get resolved, or just set aside?",
+          "{thread} - anything left unsaid there?",
+          "You circled {thread} earlier. Does this circle back to it?",
+          "Has your thinking on {thread} shifted since you first mentioned it?",
+          "Would it help to return to {thread} for a moment?",
+          "Where does {thread} stand for you now?",
+          "Is {thread} part of the same story, or a different one?"
+        ]
+      },
+      {
+        id: 6,
+        key: "PROBE_CAUSE",
+        label: "Cause probe",
+        purpose: "Look at a because or so the person offered.",
+        templates: [
+          'You said "{cause}." How does one lead to the other?',
+          '"{cause}" - is that the main reason, or one of several?',
+          `What's the link between that and "{cause}"?`,
+          '"{cause}." How did you come to see it that way?',
+          'If "{cause}" changed, would the rest change too?',
+          '"{cause}" - what else could explain it?',
+          'Walk through the steps from "{cause}" to where you are.',
+          '"{cause}." How confident are you in that connection?',
+          'Is "{cause}" the cause, or something that tends to come with it?',
+          "What came first here?",
+          `"{cause}" - what's the evidence for that link?`,
+          `Are there times "{cause}" happened and this didn't follow?`,
+          `"{cause}." What's underneath that reason?`,
+          'Who else would agree that "{cause}" explains it?',
+          '"{cause}" - is that a reason, or a guess at a reason?',
+          "What would it mean if that weren't the reason?",
+          '"{cause}." Is there a deeper reason behind that one?',
+          `How did "{cause}" turn into what you're describing?`,
+          'If you explained "{cause}" to someone new, how would you put it?',
+          '"{cause}" - what part of that are you sure of?'
+        ]
+      },
+      {
+        id: 7,
+        key: "FEYNMAN_CLARIFY",
+        label: "Plain-language check",
+        purpose: "Test understanding by explaining simply, with examples and edge cases.",
+        templates: [
+          "How would you explain {concept} to a curious twelve-year-old?",
+          "What's {concept}, in one plain sentence?",
+          "Can you give a concrete example of {concept}?",
+          "What's a case where {concept} doesn't apply?",
+          "What does {concept} depend on to work?",
+          "If you couldn't use any jargon, how would you describe {concept}?",
+          "What's the most common misunderstanding about {concept}?",
+          "What would happen if {concept} were taken away?",
+          "What's an everyday analogy for {concept}?",
+          "Which part of {concept} could you not yet explain to someone else?",
+          "How would you know if you'd explained {concept} correctly?",
+          "What question about {concept} would stump you right now?",
+          "Explain that again as if to someone who has never heard of it.",
+          "What's the simplest example you can think of?",
+          "Where does your understanding start to get fuzzy?",
+          "What's the one idea everything else here rests on?",
+          "What would a beginner get wrong about this?",
+          "Can you say that in fewer words?",
+          "What's an edge case that would test this?",
+          "If you had to teach this tomorrow, where would you start?"
+        ]
+      },
+      {
+        id: 8,
+        key: "FLESH_OUT_EDGE",
+        label: "Flesh-out probe",
+        purpose: "Open up scope, tradeoffs, first steps and failure points of an idea.",
+        templates: [
+          "What would the very first step with {concept} look like?",
+          "What's the hardest part of {concept}?",
+          "Where could {concept} go wrong?",
+          "What does {concept} need that it doesn't have yet?",
+          "Who is {concept} for?",
+          "What's the smallest version of {concept} that would still be worth it?",
+          "What are you trading away with {concept}?",
+          "What would {concept} look like a year from now?",
+          "What's still missing from the picture of {concept}?",
+          "What assumption is {concept} built on?",
+          "What would make {concept} unnecessary?",
+          "How would you know if {concept} was working?",
+          "What's the part of {concept} you haven't thought through yet?",
+          "What's the edge of this idea - where does it stop?",
+          "What would someone who disagrees say about it?",
+          "What's the riskiest assumption here?",
+          "What does this look like in practice, day to day?",
+          "What would you leave out on purpose?",
+          "What's the next question this raises?",
+          "If it worked perfectly, what would be different?"
+        ]
+      },
+      {
+        id: 9,
+        key: "EASE_FRICTION",
+        label: "Easing friction",
+        purpose: "When writing feels effortful, invite the rough, unedited thought.",
+        templates: [
+          "No need to get it exactly right. What's the rough version?",
+          "It's okay to write it messy. What's there?",
+          "Skip the polish - what's the first thing that comes?",
+          "You can always edit later. What's the raw thought?",
+          "Try just a few words, however they come out.",
+          "There's no wrong way to say it here.",
+          "What would you write if no one would ever read it?",
+          "Fragments are fine. What are the pieces?",
+          "Let it be half-formed. What's the half you have?",
+          "What's the word you keep circling around?",
+          "It doesn't have to make sense yet.",
+          "What's the honest, unfinished version?",
+          "Just get one line down. What is it?",
+          "What's the part that's hard to put into words?",
+          "You don't have to explain it, just name it.",
+          "If it were a single word, what would it be?",
+          "Write it the way you'd think it, not the way you'd present it.",
+          "What are you trying to say, roughly?",
+          "Slow is fine. What's the next small piece?",
+          "What's getting in the way of the sentence?"
+        ]
+      },
+      {
+        id: 10,
+        key: "OPEN_HESITATION",
+        label: "Hesitation opener",
+        purpose: "When starting feels hard, lower the bar to reply.",
+        templates: [
+          "Take your time. Anything at all is fine.",
+          "What's on your mind right now, even if it's small?",
+          "No rush. Where would you like to start?",
+          "Even a single word is a good start.",
+          "What's the first thing that comes to mind?",
+          "You can start anywhere.",
+          "Is there something you're circling but haven't said?",
+          "What would be easiest to say first?",
+          "Whatever's there is fine to write.",
+          "What's one small thing about this you're sure of?",
+          "Want to start with how this feels, instead of what it is?",
+          "It's okay if you don't know yet. What do you know so far?",
+          "Would it help to start with a question instead?",
+          "What's quietly in the background right now?",
+          "Pick any thread and pull. Which one?",
+          "What would you say if it didn't need to be important?",
+          "Start with the part that's simplest.",
+          "What's here for you today?",
+          "You can come at it sideways. What's nearby?",
+          "Is there something you'd rather not say yet? That's okay too."
+        ]
+      },
+      {
+        id: 11,
+        key: "OFFER_WRAP_UP",
+        label: "Gentle wrap-up",
+        purpose: "When replies shrink or the session runs long, offer a natural pause.",
+        templates: [
+          "We can pause here if you like. Type /map to see what came up, or keep going.",
+          "This might be a good place to rest. Want to see your Reflection Map (/map)?",
+          "You've covered a lot. Keep going, or take a look at the map (/map)?",
+          "Is there anything you'd like to say before stopping for now?",
+          "Want to keep going, or let this settle for a while?",
+          "Feel free to stop here. Your entry is saved.",
+          "What's the one thing you'd want to remember from this?",
+          "If this were the last line of today's entry, what would it be?",
+          "Does this feel finished for now, or is there more?",
+          "We can come back to this anytime. Anything to add first?",
+          "You've been at this a while. Keep going, or call it here?",
+          "What feels most important out of everything you wrote?",
+          "Want to see what you kept coming back to? Try /map.",
+          "Is there an open question you'd like to leave yourself for next time?",
+          "It's fine to stop mid-thought. Your words will be here.",
+          "Anything still unsaid before you take a break?",
+          "What would you like to pick up next time?",
+          "How does it feel to have written this out?",
+          "Would a pause help, or does the thought want to keep moving?",
+          "Take a breath. Keep going whenever you're ready, or stop here."
+        ]
+      }
+    ],
+    openers: {
+      mirror: [
+        "What's on your mind today?",
+        "Where would you like to start?",
+        "What would you like to think through?",
+        "Write whatever's here. I'll listen and ask back."
+      ],
+      feynman: [
+        "What subject would you like to test yourself on? Start by explaining it in your own words.",
+        "Pick something you want to understand better, and explain it as you'd teach it.",
+        "What would you like to explain? Start simply, and I'll ask back."
+      ],
+      flesh_out: [
+        "What idea would you like to develop? Describe it however it comes.",
+        "Tell me about the idea you're working on, in rough form.",
+        "What are you building, planning or imagining? Start anywhere."
+      ]
+    },
+    lexicon: {
+      stopwords: [
+        "a",
+        "able",
+        "about",
+        "above",
+        "actually",
+        "after",
+        "again",
+        "against",
+        "all",
+        "also",
+        "although",
+        "always",
+        "am",
+        "an",
+        "and",
+        "another",
+        "any",
+        "anyone",
+        "anything",
+        "anyway",
+        "are",
+        "aren't",
+        "around",
+        "as",
+        "ask",
+        "asked",
+        "at",
+        "back",
+        "bad",
+        "basically",
+        "be",
+        "because",
+        "been",
+        "before",
+        "being",
+        "below",
+        "between",
+        "bit",
+        "both",
+        "but",
+        "by",
+        "came",
+        "can",
+        "can't",
+        "cannot",
+        "come",
+        "comes",
+        "coming",
+        "completely",
+        "could",
+        "couldn't",
+        "definitely",
+        "did",
+        "didn't",
+        "do",
+        "does",
+        "doesn't",
+        "doing",
+        "don't",
+        "done",
+        "down",
+        "during",
+        "each",
+        "else",
+        "enough",
+        "even",
+        "ever",
+        "every",
+        "everybody",
+        "everyone",
+        "everything",
+        "except",
+        "feel",
+        "feels",
+        "felt",
+        "few",
+        "finish",
+        "finished",
+        "first",
+        "for",
+        "from",
+        "further",
+        "get",
+        "gets",
+        "getting",
+        "give",
+        "given",
+        "gives",
+        "goes",
+        "going",
+        "gonna",
+        "good",
+        "got",
+        "guess",
+        "had",
+        "hadn't",
+        "has",
+        "hasn't",
+        "have",
+        "haven't",
+        "having",
+        "he",
+        "he's",
+        "her",
+        "here",
+        "hers",
+        "herself",
+        "him",
+        "himself",
+        "his",
+        "how",
+        "however",
+        "i",
+        "i'd",
+        "i'll",
+        "i'm",
+        "i've",
+        "if",
+        "impossible",
+        "in",
+        "instead",
+        "into",
+        "is",
+        "isn't",
+        "it",
+        "it's",
+        "its",
+        "itself",
+        "just",
+        "keep",
+        "kind",
+        "know",
+        "last",
+        "least",
+        "less",
+        "let",
+        "lets",
+        "like",
+        "literally",
+        "look",
+        "looking",
+        "looks",
+        "lot",
+        "made",
+        "make",
+        "makes",
+        "many",
+        "matter",
+        "matters",
+        "may",
+        "maybe",
+        "me",
+        "mean",
+        "means",
+        "meant",
+        "might",
+        "more",
+        "most",
+        "much",
+        "must",
+        "my",
+        "myself",
+        "need",
+        "needed",
+        "needs",
+        "never",
+        "next",
+        "no",
+        "nobody",
+        "nor",
+        "not",
+        "nothing",
+        "now",
+        "of",
+        "off",
+        "often",
+        "okay",
+        "on",
+        "once",
+        "one",
+        "only",
+        "onto",
+        "or",
+        "other",
+        "our",
+        "ours",
+        "ourselves",
+        "out",
+        "over",
+        "own",
+        "perhaps",
+        "possibly",
+        "pretty",
+        "probably",
+        "put",
+        "puts",
+        "putting",
+        "quite",
+        "rather",
+        "really",
+        "right",
+        "said",
+        "same",
+        "say",
+        "says",
+        "see",
+        "seem",
+        "seems",
+        "shall",
+        "she",
+        "she's",
+        "should",
+        "since",
+        "so",
+        "some",
+        "someone",
+        "something",
+        "sometimes",
+        "somewhat",
+        "sort",
+        "start",
+        "started",
+        "starting",
+        "still",
+        "stuff",
+        "such",
+        "sure",
+        "take",
+        "takes",
+        "tell",
+        "than",
+        "that",
+        "that's",
+        "the",
+        "their",
+        "theirs",
+        "them",
+        "themselves",
+        "then",
+        "there",
+        "there's",
+        "therefore",
+        "these",
+        "they",
+        "they're",
+        "thing",
+        "things",
+        "think",
+        "thinking",
+        "this",
+        "those",
+        "though",
+        "thought",
+        "through",
+        "time",
+        "times",
+        "to",
+        "today",
+        "told",
+        "too",
+        "totally",
+        "tried",
+        "tries",
+        "try",
+        "trying",
+        "under",
+        "until",
+        "up",
+        "upon",
+        "use",
+        "used",
+        "using",
+        "usually",
+        "very",
+        "want",
+        "wanted",
+        "wants",
+        "was",
+        "wasn't",
+        "way",
+        "we",
+        "we're",
+        "well",
+        "went",
+        "were",
+        "weren't",
+        "what",
+        "what's",
+        "whatever",
+        "when",
+        "where",
+        "which",
+        "while",
+        "who",
+        "whom",
+        "why",
+        "will",
+        "with",
+        "within",
+        "without",
+        "won't",
+        "would",
+        "wouldn't",
+        "yeah",
+        "yes",
+        "yet",
+        "you",
+        "you're",
+        "your",
+        "yours",
+        "yourself"
+      ],
+      hedges: [
+        "i think",
+        "i guess",
+        "i suppose",
+        "i feel like",
+        "sort of",
+        "kind of",
+        "not sure",
+        "maybe",
+        "perhaps",
+        "probably",
+        "possibly",
+        "might",
+        "seems",
+        "somewhat",
+        "i believe"
+      ],
+      absolutes: [
+        "all the time",
+        "every time",
+        "no one",
+        "always",
+        "never",
+        "everyone",
+        "everybody",
+        "nobody",
+        "nothing",
+        "everything",
+        "impossible",
+        "completely",
+        "totally",
+        "entirely",
+        "forever",
+        "constantly"
+      ],
+      contrasts: [
+        "on the other hand",
+        "even though",
+        "however",
+        "although",
+        "but",
+        "yet",
+        "except",
+        "instead",
+        "though"
+      ],
+      causes: [
+        "which means",
+        "that's why",
+        "leads to",
+        "led to",
+        "due to",
+        "so that",
+        "because",
+        "therefore",
+        "since",
+        "causes",
+        "caused",
+        "thus"
+      ],
+      fillers: [
+        "and",
+        "so",
+        "well",
+        "but",
+        "because",
+        "like",
+        "um",
+        "uh",
+        "also",
+        "then",
+        "just",
+        "oh",
+        "yeah",
+        "ok",
+        "okay"
+      ],
+      reflections: {
+        i: "you",
+        me: "you",
+        my: "your",
+        mine: "yours",
+        myself: "yourself",
+        am: "are",
+        "i'm": "you're",
+        "i've": "you've",
+        "i'll": "you'll",
+        "i'd": "you'd",
+        was: "was",
+        we: "we",
+        our: "our",
+        ours: "ours",
+        us: "us"
+      }
+    }
+  };
+
+  // src/policy.ts
+  var NEUTRAL = 0;
+  var FLOW = 1;
+  var FRICTION = 2;
+  var HESITATION = 3;
+  var FATIGUE = 4;
+  var CADENCE_NAMES = ["NEUTRAL", "FLOW", "FRICTION", "HESITATION", "FATIGUE"];
+  var LIGHT_CONTINUATION = 0;
+  var REFLECT_PHRASE = 1;
+  var PROBE_HEDGE = 2;
+  var PROBE_ABSOLUTE = 3;
+  var MIRROR_CONTRAST = 4;
+  var BRIDGE_THREAD = 5;
+  var PROBE_CAUSE = 6;
+  var FEYNMAN_CLARIFY = 7;
+  var FLESH_OUT_EDGE = 8;
+  var EASE_FRICTION = 9;
+  var OPEN_HESITATION = 10;
+  var OFFER_WRAP_UP = 11;
+  var NO_FAMILY = 12;
+  var MODES = ["mirror", "feynman", "flesh_out"];
+  var CAP = 255;
+  function isMode(m) {
+    return MODES.includes(m);
+  }
+  function cap(v, limit = CAP) {
+    return Math.max(0, Math.min(Math.trunc(v), limit));
+  }
+  function classifyCadence(enabled, pause, wpm, edit, bursts, lengthPct, wc, median) {
+    if (!enabled) return NEUTRAL;
+    if (median >= 8 && lengthPct <= 40) return FATIGUE;
+    if (edit >= 25) return FRICTION;
+    if (pause >= 20 || bursts >= 3) return HESITATION;
+    if (wpm >= 30 && edit <= 11 && bursts <= 1 && pause <= 8 && wc >= 12) return FLOW;
+    return NEUTRAL;
+  }
+  function fatigueGuard(turn, median, lengthPct, sinceWrap, cadFatigue) {
+    const shrink = turn >= 4 && median >= 10 && lengthPct <= 35;
+    const long = turn >= 30;
+    return (shrink || long || cadFatigue !== 0) && sinceWrap >= 8 ? 1 : 0;
+  }
+  function wordBucket(wc) {
+    return wc <= 3 ? 0 : wc <= 11 ? 1 : wc <= 39 ? 2 : 3;
+  }
+  function candidates(v) {
+    const [mode, cadence, wcb, hedge, absolute, contrast, cause, thread, question, reflect2, concept, wrap] = v;
+    const out = [];
+    if (wrap) out.push(OFFER_WRAP_UP);
+    if (cadence === FRICTION) out.push(EASE_FRICTION);
+    else if (cadence === HESITATION) out.push(OPEN_HESITATION);
+    else if (cadence === FLOW) out.push(LIGHT_CONTINUATION);
+    if (wcb === 0) {
+      if (reflect2) out.push(REFLECT_PHRASE);
+      out.push(LIGHT_CONTINUATION);
+    }
+    let rules;
+    if (mode === 0) {
+      if (question && reflect2) out.push(REFLECT_PHRASE);
+      rules = [
+        [absolute, PROBE_ABSOLUTE],
+        [hedge, PROBE_HEDGE],
+        [contrast, MIRROR_CONTRAST],
+        [thread, BRIDGE_THREAD],
+        [cause, PROBE_CAUSE],
+        [reflect2, REFLECT_PHRASE]
+      ];
+    } else if (mode === 1) {
+      rules = [
+        [absolute, PROBE_ABSOLUTE],
+        [concept, FEYNMAN_CLARIFY],
+        [cause, PROBE_CAUSE],
+        [hedge, PROBE_HEDGE],
+        [contrast, MIRROR_CONTRAST],
+        [thread, BRIDGE_THREAD],
+        [1, FEYNMAN_CLARIFY],
+        [reflect2, REFLECT_PHRASE]
+      ];
+    } else {
+      rules = [
+        [concept, FLESH_OUT_EDGE],
+        [contrast, MIRROR_CONTRAST],
+        [cause, PROBE_CAUSE],
+        [absolute, PROBE_ABSOLUTE],
+        [hedge, PROBE_HEDGE],
+        [thread, BRIDGE_THREAD],
+        [1, FLESH_OUT_EDGE],
+        [reflect2, REFLECT_PHRASE]
+      ];
+    }
+    for (const [flag, fam] of rules) if (flag) out.push(fam);
+    out.push(LIGHT_CONTINUATION);
+    return out;
+  }
+  function movePolicy(v, lastFamily) {
+    return candidates(v).find((f) => f !== lastFamily) ?? LIGHT_CONTINUATION;
+  }
+  var encoder = new TextEncoder();
+  function fnv1a32(text) {
+    let h = 2166136261;
+    for (const b of encoder.encode(text)) {
+      h ^= b;
+      h = Math.imul(h, 16777619) >>> 0;
+    }
+    return h >>> 0;
+  }
+  function pickIndex(r, n) {
+    return r % n;
+  }
+  var nativeDecider = {
+    cadence: (i) => classifyCadence(i[0], i[1], i[2], i[3], i[4], i[5], i[6], i[7]),
+    guard: (i) => fatigueGuard(i[0], i[1], i[2], i[3], i[4]),
+    policy: (i) => movePolicy(i.slice(0, 12), i[12]),
+    pick: (r, n) => pickIndex(r, n)
+  };
+
+  // src/text.ts
+  var CLAUSE_END = /* @__PURE__ */ new Set([".", "!", "?", ";", "\n"]);
+  var WS = /* @__PURE__ */ new Set([" ", "	", "\r", "\n"]);
+  var EXCLUDED = [
+    [215, 215],
+    [247, 247],
+    [8192, 11263],
+    [12288, 12351],
+    [65072, 65103],
+    [65280, 65295],
+    [126976, 129791]
+  ];
+  var MAX_REFLECT = 12;
+  var MAX_TAIL = 10;
+  function normalize(text) {
+    return text.replaceAll("’", "'").replaceAll("‘", "'");
+  }
+  function lowerAscii(text) {
+    let out = "";
+    for (const c of text) out += c >= "A" && c <= "Z" ? String.fromCharCode(c.charCodeAt(0) + 32) : c;
+    return out;
+  }
+  function isWordChar(ch) {
+    if (ch >= "a" && ch <= "z" || ch >= "0" && ch <= "9" || ch === "'") return true;
+    const cp = ch.codePointAt(0) ?? 0;
+    if (cp < 192) return false;
+    return !EXCLUDED.some(([lo, hi]) => lo <= cp && cp <= hi);
+  }
+  function stripChars(s, chars) {
+    const cps = Array.from(s);
+    let a = 0;
+    let b = cps.length;
+    while (a < b && chars.has(cps[a])) a++;
+    while (b > a && chars.has(cps[b - 1])) b--;
+    return cps.slice(a, b).join("");
+  }
+  function cpLength(s) {
+    return Array.from(s).length;
+  }
+  function cpCompare(a, b) {
+    const A = Array.from(a);
+    const B = Array.from(b);
+    for (let i = 0; i < Math.min(A.length, B.length); i++) {
+      const d = (A[i].codePointAt(0) ?? 0) - (B[i].codePointAt(0) ?? 0);
+      if (d !== 0) return d;
+    }
+    return A.length - B.length;
+  }
+  function tokenize(text) {
+    const out = [];
+    let cur = "";
+    for (const ch of lowerAscii(normalize(text)) + " ") {
+      if (isWordChar(ch)) {
+        cur += ch;
+        continue;
+      }
+      if (cur) {
+        const tok = stripChars(cur, /* @__PURE__ */ new Set(["'"]));
+        if (tok) out.push(tok);
+        cur = "";
+      }
+    }
+    return out;
+  }
+  function clauses(text) {
+    const out = [];
+    let cur = "";
+    for (const ch of normalize(text) + "\n") {
+      if (CLAUSE_END.has(ch)) {
+        const raw = stripChars(cur, WS);
+        cur = "";
+        if (raw) out.push({ text: raw, question: ch === "?", tokens: tokenize(raw) });
+      } else {
+        cur += ch;
+      }
+    }
+    return out;
+  }
+  function startsWith(tokens, i, phrase) {
+    if (phrase.length === 0 || i + phrase.length > tokens.length) return false;
+    for (let k = 0; k < phrase.length; k++) if (tokens[i + k] !== phrase[k]) return false;
+    return true;
+  }
+  function scan(tokens, markers) {
+    const hits = [];
+    let i = 0;
+    while (i < tokens.length) {
+      const m = markers.findIndex((p) => p.length > 0 && startsWith(tokens, i, p));
+      if (m >= 0) {
+        hits.push([i, m]);
+        i += markers[m].length;
+      } else {
+        i += 1;
+      }
+    }
+    return hits;
+  }
+  function makeLexicon(raw) {
+    return {
+      stopwords: new Set(raw.stopwords),
+      hedges: raw.hedges,
+      absolutes: raw.absolutes,
+      contrasts: raw.contrasts,
+      causes: raw.causes,
+      fillers: new Set(raw.fillers),
+      reflections: new Map(Object.entries(raw.reflections)),
+      hedgeToks: raw.hedges.map(tokenize),
+      absoluteToks: raw.absolutes.map(tokenize),
+      contrastToks: raw.contrasts.map(tokenize),
+      causeToks: raw.causes.map(tokenize)
+    };
+  }
+  function reflectTokens(tokens, lex) {
+    const mapped = tokens.map((t) => lex.reflections.get(t) ?? t);
+    let i = 0;
+    while (i < mapped.length && lex.fillers.has(mapped[i])) i++;
+    return mapped.slice(i);
+  }
+  function reflect(tokens, lex, limit) {
+    return reflectTokens(tokens, lex).slice(0, limit).join(" ");
+  }
+  function conceptsOf(tokens, lex) {
+    const out = [];
+    for (let tok of tokens) {
+      if (lex.stopwords.has(tok)) continue;
+      if (tok.endsWith("'s")) tok = tok.slice(0, -2);
+      if (cpLength(tok) < 3 || lex.stopwords.has(tok) || /^[0-9]+$/.test(tok)) continue;
+      if (!out.includes(tok)) out.push(tok);
+    }
+    return out;
+  }
+  function tail(cls, markers, lex) {
+    for (const clause of cls) {
+      for (const [start2, m] of scan(clause.tokens, markers)) {
+        const rest = clause.tokens.slice(start2 + markers[m].length);
+        if (rest.length >= 2) return reflect(rest, lex, MAX_TAIL);
+      }
+    }
+    return "";
+  }
+  function analyze(text, lex) {
+    const cls = clauses(text);
+    const tokens = cls.flatMap((c) => c.tokens);
+    const hedges = scan(tokens, lex.hedgeToks);
+    const absolutes = scan(tokens, lex.absoluteToks);
+    let reflected = "";
+    let questionText = "";
+    for (let i = cls.length - 1; i >= 0; i--) {
+      const c = cls[i];
+      if (reflectTokens(c.tokens, lex).length < 3) continue;
+      if (c.question && !questionText) questionText = reflect(c.tokens, lex, MAX_REFLECT);
+      if (!c.question && !reflected) reflected = reflect(c.tokens, lex, MAX_REFLECT);
+    }
+    return {
+      tokens,
+      clauses: cls,
+      wordCount: tokens.length,
+      hedge: hedges.length ? lex.hedges[hedges[0][1]] : "",
+      hedgeCount: hedges.length,
+      absolute: absolutes.length ? lex.absolutes[absolutes[0][1]] : "",
+      absoluteCount: absolutes.length,
+      tension: tail(cls, lex.contrastToks, lex),
+      cause: tail(cls, lex.causeToks, lex),
+      question: cls.some((c) => c.question),
+      reflected,
+      questionText,
+      concepts: conceptsOf(tokens, lex)
+    };
+  }
+
+  // src/engine.ts
+  var SIGNAL_KEYS = ["pause_before_start_ms", "typing_wpm", "edit_ratio_pct", "burst_pause_count"];
+  function toInt(v) {
+    if (typeof v === "boolean") return v ? 1 : 0;
+    if (typeof v === "number") return Number.isFinite(v) ? Math.trunc(v) : 0;
+    if (typeof v === "string" && /^\s*[+-]?[0-9]+(_[0-9]+)*\s*$/.test(v)) return Number.parseInt(v.replaceAll("_", ""), 10);
+    return 0;
+  }
+  function cleanSignals(raw) {
+    if (raw === null || raw === void 0 || typeof raw !== "object") return null;
+    const r = raw;
+    const out = {};
+    for (const k of SIGNAL_KEYS) out[k] = Math.max(0, Math.min(toInt(r[k] ?? 0), 1e7));
+    return out;
+  }
+  function polish(value) {
+    return value.split(" ").map((w) => w === "i" || w.startsWith("i'") ? "I" + w.slice(1) : w).join(" ");
+  }
+  function capitalizeFirst(reply) {
+    const i = reply.startsWith('"') ? 1 : 0;
+    if (i < reply.length && reply[i] >= "a" && reply[i] <= "z") return reply.slice(0, i) + reply[i].toUpperCase() + reply.slice(i + 1);
+    return reply;
+  }
+  var Session = class _Session {
+    constructor(lib, seed, mode = "mirror", decider) {
+      __publicField(this, "lib");
+      __publicField(this, "decide");
+      __publicField(this, "seed");
+      __publicField(this, "startMode");
+      __publicField(this, "mode");
+      __publicField(this, "graph", /* @__PURE__ */ new Map());
+      // concept -> [turn count, first turn, last turn]
+      __publicField(this, "bridged", /* @__PURE__ */ new Set());
+      __publicField(this, "used", Array.from({ length: 12 }, () => /* @__PURE__ */ new Set()));
+      __publicField(this, "lastFamily", NO_FAMILY);
+      __publicField(this, "lastWrap", -1);
+      __publicField(this, "wordCounts", []);
+      __publicField(this, "turns", []);
+      __publicField(this, "events", []);
+      __publicField(this, "opener");
+      if (!isMode(mode)) throw new RangeError(`unknown mode '${mode}'; choose mirror, feynman or flesh_out`);
+      this.lib = lib;
+      this.decide = decider ?? nativeDecider;
+      this.seed = Number(BigInt.asUintN(32, BigInt(Math.trunc(seed))));
+      this.startMode = mode;
+      this.mode = mode;
+      this.opener = this.openerFor(mode);
+    }
+    openerFor(mode) {
+      const options = this.lib.openers[mode];
+      return options[fnv1a32(`${this.seed}:opener:${mode}:${this.turns.length}`) % options.length];
+    }
+    setMode(mode) {
+      if (!isMode(mode)) throw new RangeError(`unknown mode '${mode}'; choose mirror, feynman or flesh_out`);
+      if (mode !== this.mode) {
+        this.mode = mode;
+        this.events.push({ type: "mode", mode });
+      }
+      return this.openerFor(mode);
+    }
+    droppedThread(current, t) {
+      let best = null;
+      for (const [c, g] of this.graph) {
+        if (current.includes(c) || g[0] < 2 || g[2] > t - 2 || this.bridged.has(c)) continue;
+        const cand = [-g[0], g[1], c];
+        if (best === null || cand[0] < best[0] || cand[0] === best[0] && (cand[1] < best[1] || cand[1] === best[1] && cpCompare(cand[2], best[2]) < 0)) best = cand;
+      }
+      return best ? best[2] : "";
+    }
+    turn(text, signals) {
+      const t = this.turns.length;
+      const sig = cleanSignals(signals);
+      const a = analyze(text, this.lib.lexicon);
+      const prev = [...this.wordCounts].sort((x, y) => x - y);
+      const median = prev.length ? prev[Math.floor((prev.length - 1) / 2)] : 0;
+      const lengthPct = median ? cap(Math.floor(a.wordCount * 100 / median)) : 100;
+      const fresh = [];
+      const revisit = [];
+      for (const c of a.concepts) {
+        const g = this.graph.get(c);
+        if (g === void 0) {
+          this.graph.set(c, [1, t, t]);
+          fresh.push(c);
+        } else {
+          g[0] += 1;
+          g[2] = t;
+          revisit.push(c);
+        }
+      }
+      let concept = "";
+      let best = -1;
+      for (const c of a.concepts) {
+        const n = this.graph.get(c)[0];
+        if (n > best) [best, concept] = [n, c];
+      }
+      const thread = this.droppedThread(a.concepts, t);
+      const cadIn = [sig === null ? 0 : 1];
+      if (sig === null) cadIn.push(0, 0, 0, 0);
+      else cadIn.push(cap(Math.floor(sig.pause_before_start_ms / 1e3)), cap(sig.typing_wpm), cap(sig.edit_ratio_pct, 100), cap(sig.burst_pause_count));
+      cadIn.push(lengthPct, cap(a.wordCount), cap(median));
+      const cadence = this.decide.cadence(cadIn);
+      const sinceWrap = this.lastWrap >= 0 ? cap(t - this.lastWrap) : CAP;
+      const guardIn = [cap(t), cap(median), lengthPct, sinceWrap, cadence === FATIGUE ? 1 : 0];
+      const wrap = this.decide.guard(guardIn);
+      const b = (x) => x ? 1 : 0;
+      const polIn = [
+        MODES.indexOf(this.mode),
+        cadence,
+        wordBucket(a.wordCount),
+        b(a.hedge),
+        b(a.absolute),
+        b(a.tension),
+        b(a.cause),
+        b(thread),
+        b(a.question),
+        b(a.reflected || a.questionText),
+        b(concept),
+        wrap,
+        this.lastFamily
+      ];
+      const family = this.decide.policy(polIn);
+      const slots = {
+        concept,
+        reflected: a.reflected,
+        question: a.questionText,
+        thread,
+        hedge: a.hedge,
+        absolute: a.absolute,
+        tension: a.tension,
+        cause: a.cause
+      };
+      let eligible = this.lib.families[family].templates.filter((tp2) => tp2.slots.every((s) => slots[s] !== ""));
+      if (family === REFLECT_PHRASE) {
+        const asked = a.questionText !== "";
+        eligible = eligible.filter((tp2) => tp2.slots.includes("question") === asked);
+      }
+      if (eligible.length === 0) throw new Error(`no template in ${this.lib.families[family].key} fits this turn`);
+      let unused = eligible.filter((tp2) => !this.used[family].has(tp2.index));
+      if (unused.length === 0) {
+        for (const tp2 of eligible) this.used[family].delete(tp2.index);
+        unused = eligible;
+      }
+      const r = fnv1a32(`${this.seed}:${t}:${family}`) & 255;
+      const idx = this.decide.pick(r, unused.length);
+      const tp = unused[idx];
+      let reply = tp.text;
+      for (const k of tp.slots) {
+        const v = polish(slots[k]);
+        reply = reply.replaceAll("{" + k + "}", () => v);
+      }
+      reply = capitalizeFirst(reply);
+      this.used[family].add(tp.index);
+      this.lastFamily = family;
+      if (family === OFFER_WRAP_UP) this.lastWrap = t;
+      if (family === BRIDGE_THREAD) this.bridged.add(thread);
+      this.wordCounts.push(a.wordCount);
+      const turn = {
+        index: t,
+        mode: this.mode,
+        text,
+        signals: sig,
+        analysis: a,
+        newConcepts: fresh,
+        revisits: revisit,
+        concept,
+        thread,
+        lengthPct,
+        medianPrev: median,
+        cadence,
+        wrap,
+        family,
+        template: tp,
+        reply,
+        scrawl: { cadence: cadIn, guard: guardIn, policy: polIn, pick: [r, unused.length], pick_index: [idx] }
+      };
+      this.turns.push(turn);
+      const event = {
+        type: "turn",
+        mode: this.mode,
+        text,
+        reply,
+        family: this.lib.families[family].key,
+        template: tp.id,
+        cadence: CADENCE_NAMES[cadence]
+      };
+      if (sig !== null) event.signals = sig;
+      this.events.push(event);
+      return turn;
+    }
+    static replay(lib, seed, startMode, events, decider) {
+      const s = new _Session(lib, seed, startMode, decider);
+      for (const raw of events) {
+        const e = raw ?? {};
+        if (e.type === "mode") s.setMode(String(e.mode));
+        else if (e.type === "turn") {
+          if (e.mode && e.mode !== s.mode) s.setMode(String(e.mode));
+          s.turn(String(e.text ?? ""), e.signals);
+        }
+      }
+      return s;
+    }
+  };
+
+  // src/library.ts
+  var SLOTS = ["concept", "reflected", "question", "thread", "hedge", "absolute", "tension", "cause"];
+  var MODE_NAMES = { mirror: "Mirror", feynman: "Feynman", flesh_out: "Flesh-Out" };
+  function libraryFromData(data) {
+    if (!data || data.format !== "inkwell-library/1") throw new Error("not an inkwell-library/1 file");
+    const families = data.families.map((f, pos) => {
+      if (f.id !== pos) throw new Error(`family ids must be 0..11 in order (bad id at ${pos})`);
+      if (!f.templates || f.templates.length === 0) throw new Error(`family ${f.key} has no templates`);
+      return {
+        id: pos,
+        key: f.key,
+        label: f.label,
+        purpose: f.purpose,
+        templates: f.templates.map((t, i) => ({
+          family: pos,
+          index: i,
+          text: t,
+          slots: SLOTS.filter((s) => t.includes("{" + s + "}")),
+          id: `${f.key}/${String(i).padStart(2, "0")}`
+        }))
+      };
+    });
+    if (families.length !== 12) throw new Error("the library must have exactly 12 move families");
+    const openers = {};
+    for (const m of MODES) {
+      const list = data.openers?.[m];
+      if (!Array.isArray(list) || list.length === 0) throw new Error(`no openers for ${m}`);
+      openers[m] = list;
+    }
+    return { version: String(data.version ?? ""), families, openers, lexicon: makeLexicon(data.lexicon) };
+  }
+
+  // src/report.ts
+  var MAX_CLAIM = 200;
+  var div = (a, b) => Math.floor(a / b);
+  function clip(text) {
+    return cpLength(text) <= MAX_CLAIM ? text : Array.from(text).slice(0, MAX_CLAIM - 3).join("") + "...";
+  }
+  function ranked(s) {
+    return [...s.graph.entries()].sort((x, y) => y[1][0] - x[1][0] || x[1][1] - y[1][1] || cpCompare(x[0], y[0]));
+  }
+  function unresolved(s) {
+    const last = s.turns.length - 1;
+    return ranked(s).filter(([, g]) => g[0] >= 2 && g[2] <= last - 2);
+  }
+  function reflectionMap(s) {
+    const lex = s.lib.lexicon;
+    const hedged = [];
+    const absolute = [];
+    const questions = [];
+    for (const turn of s.turns) {
+      for (const cl of clauses(turn.text)) {
+        const text = clip(cl.text);
+        if (scan(cl.tokens, lex.hedgeToks).length && !hedged.includes(text) && hedged.length < 6) hedged.push(text);
+        if (scan(cl.tokens, lex.absoluteToks).length && !absolute.includes(text) && absolute.length < 6) absolute.push(text);
+        if (cl.question && !questions.includes(text) && questions.length < 6) questions.push(text);
+      }
+    }
+    return {
+      turns: s.turns.length,
+      top_concepts: ranked(s).slice(0, 8).map(([c, g]) => ({ concept: c, turns: g[0] })),
+      unresolved_threads: unresolved(s).slice(0, 5).map(([c, g]) => ({ concept: c, turns: g[0], last_turn: g[2] })),
+      hedged_claims: hedged,
+      absolute_claims: absolute,
+      questions_you_asked: questions
+    };
+  }
+  function analytics(s) {
+    const turns = s.turns;
+    const rows = turns.map((t) => ({
+      index: t.index,
+      words: t.analysis.wordCount,
+      new_concepts: t.newConcepts.length,
+      revisits: t.revisits.length,
+      hedges: t.analysis.hedgeCount,
+      absolutes: t.analysis.absoluteCount,
+      cadence: CADENCE_NAMES[t.cadence],
+      family: s.lib.families[t.family].key
+    }));
+    const sum = (part, k) => part.reduce((n, r) => n + r[k], 0);
+    const words = sum(rows, "words");
+    const fresh = sum(rows, "new_concepts");
+    const rev = sum(rows, "revisits");
+    const half = div(rows.length, 2);
+    const first = rows.slice(0, half);
+    const second = rows.slice(half);
+    const rate = (part, k) => {
+      const w = sum(part, "words");
+      return w ? div(sum(part, k) * 100, w) : 0;
+    };
+    const cadenceCounts = {};
+    for (const n of CADENCE_NAMES) cadenceCounts[n] = 0;
+    for (const r of rows) cadenceCounts[r.cadence] += 1;
+    const fams = [];
+    for (const fam of s.lib.families) {
+      const uses = turns.flatMap((t, i) => t.family === fam.id ? [i] : []);
+      if (!uses.length) continue;
+      const nxt = uses.filter((i) => i + 1 < turns.length).map((i) => turns[i + 1]);
+      const n = nxt.length;
+      const sw = nxt.reduce((a, t) => a + t.analysis.wordCount, 0);
+      const sc = nxt.reduce((a, t) => a + t.newConcepts.length, 0);
+      const stalls = nxt.filter((t) => t.analysis.wordCount <= 3).length;
+      const flows = nxt.filter((t) => t.cadence === FLOW).length;
+      fams.push({
+        family: fam.key,
+        uses: uses.length,
+        followed: n,
+        avg_next_words: n ? div(sw, n) : 0,
+        avg_next_new_concepts: n ? div(sc, n) : 0,
+        stall_rate_pct: n ? div(stalls * 100, n) : 0,
+        flow_rate_pct: n ? div(flows * 100, n) : 0,
+        sum_next_words: sw,
+        sum_next_new_concepts: sc,
+        stalls,
+        flows
+      });
+    }
+    return {
+      summary: {
+        turns: rows.length,
+        words,
+        avg_words: rows.length ? div(words, rows.length) : 0,
+        unique_concepts: s.graph.size,
+        revisit_rate_pct: fresh + rev ? div(rev * 100, fresh + rev) : 0,
+        hedges: sum(rows, "hedges"),
+        absolutes: sum(rows, "absolutes"),
+        hedges_per_100_words_first_half: rate(first, "hedges"),
+        hedges_per_100_words_second_half: rate(second, "hedges"),
+        absolutes_per_100_words_first_half: rate(first, "absolutes"),
+        absolutes_per_100_words_second_half: rate(second, "absolutes"),
+        open_threads: unresolved(s).length,
+        cadence_counts: cadenceCounts
+      },
+      turns: rows,
+      families: fams
+    };
+  }
+  var CSV_COLUMNS = ["family", "uses", "followed", "avg_next_words", "avg_next_new_concepts", "stall_rate_pct", "flow_rate_pct"];
+  function familiesCsv(fams) {
+    return [CSV_COLUMNS.join(","), ...fams.map((f) => CSV_COLUMNS.map((c) => String(f[c])).join(","))].join("\n") + "\n";
+  }
+  function markdown(s, sessionId, created) {
+    const out = [`# Inkwell journal - ${sessionId}`, "", `Started: ${created}`, "", `> **Inkwell:** ${s.opener}`, ""];
+    let ti = 0;
+    for (const e of s.events) {
+      if (e.type === "mode") {
+        out.push(`*Switched to ${MODE_NAMES[e.mode]} mode.*`, "");
+        continue;
+      }
+      const turn = s.turns[ti++];
+      out.push(`**You:** ${turn.text}`, "", `> **Inkwell:** ${turn.reply}`, "");
+    }
+    const m = reflectionMap(s);
+    out.push("---", "", "## Reflection Map", "", "Drawn only from what you wrote.", "");
+    const section = (title, items) => {
+      out.push(`**${title}**`, "");
+      if (items.length) out.push(...items.map((x) => `- ${x}`));
+      else out.push("- (none yet)");
+      out.push("");
+    };
+    section("What you kept coming back to", m.top_concepts.map((c) => `${c.concept} (${c.turns} turns)`));
+    section("Threads you left open", m.unresolved_threads.map((c) => c.concept));
+    section("Where you hedged", m.hedged_claims);
+    section("Where you spoke in absolutes", m.absolute_claims);
+    section("Questions you asked yourself", m.questions_you_asked);
+    return out.join("\n");
+  }
+
+  // src/journal.ts
+  var DEFAULT_SETTINGS = { cadence_sensing: false, show_cadence_badge: false, analytics_mode: false, auto_save_journal: true };
+  var SETTING_HELP = {
+    cadence_sensing: "Lets Inkwell notice how you type (pauses, speed, corrections) as four summary numbers per entry, to time its questions; your keystrokes are never saved.",
+    show_cadence_badge: "Shows you the exact numbers Inkwell noticed after each entry.",
+    analytics_mode: "Keeps a private summary of your sessions on this computer so you can see patterns over time.",
+    auto_save_journal: "Saves your journal after every reply, so nothing is lost if the window closes."
+  };
+  var SETTING_LABELS = {
+    cadence_sensing: "Notice my typing rhythm",
+    show_cadence_badge: "Show me what Inkwell noticed",
+    analytics_mode: "Keep session insights",
+    auto_save_journal: "Autosave after every reply"
+  };
+  function isSettingKey(k) {
+    return Object.prototype.hasOwnProperty.call(DEFAULT_SETTINGS, k);
+  }
+  function cleanSettings(raw) {
+    const out = { ...DEFAULT_SETTINGS };
+    if (raw && typeof raw === "object") {
+      for (const k of Object.keys(DEFAULT_SETTINGS)) {
+        const v = raw[k];
+        if (typeof v === "boolean") out[k] = v;
+      }
+    }
+    return out;
+  }
+  var ID_CHARS = /^[0-9a-z-]+$/;
+  function checkId(id) {
+    if (!id || !ID_CHARS.test(id)) throw new RangeError(`not a session id: '${id}'`);
+    return id;
+  }
+  var pad = (n, w = 2) => String(n).padStart(w, "0");
+  function now(d = /* @__PURE__ */ new Date()) {
+    const off = -d.getTimezoneOffset();
+    const sign = off >= 0 ? "+" : "-";
+    const a = Math.abs(off);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}${sign}${pad(Math.floor(a / 60))}${pad(a % 60)}`;
+  }
+  function randomU32() {
+    const b = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(b);
+    return b[0];
+  }
+  function newId(d = /* @__PURE__ */ new Date()) {
+    const rnd = new Uint8Array(2);
+    globalThis.crypto.getRandomValues(rnd);
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-` + Array.from(rnd, (x) => x.toString(16).padStart(2, "0")).join("");
+  }
+  function parseSessionFile(data) {
+    if (!data || typeof data !== "object" || data.format !== "inkwell-session/1") {
+      throw new TypeError("not an Inkwell session file");
+    }
+    return data;
+  }
+  function summarize(text) {
+    let data;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return null;
+    }
+    if (!data || typeof data !== "object" || data.format !== "inkwell-session/1") return null;
+    const d = data;
+    const turns = (Array.isArray(d.events) ? d.events : []).filter((e) => e && e.type === "turn");
+    return {
+      id: String(d.id ?? ""),
+      status: d.status ?? "open",
+      updated: d.updated ?? "",
+      created: d.created ?? "",
+      mode: d.mode ?? "mirror",
+      turns: turns.length,
+      preview: turns.length ? Array.from(String(turns[0].text)).slice(0, 60).join("") : ""
+    };
+  }
+  function listSessions(store) {
+    const out = store.sessionTexts().map(summarize).filter((s) => s !== null);
+    return out.sort((a, b) => a.updated === b.updated ? a.id < b.id ? 1 : a.id > b.id ? -1 : 0 : a.updated < b.updated ? 1 : -1);
+  }
+  var Journal = class {
+    constructor(lib, store, app, settings, decider) {
+      __publicField(this, "lib");
+      __publicField(this, "store");
+      __publicField(this, "app");
+      __publicField(this, "decider");
+      __publicField(this, "settings");
+      __publicField(this, "session");
+      __publicField(this, "id", "");
+      __publicField(this, "created", "");
+      __publicField(this, "status", "open");
+      __publicField(this, "savedTurns", -1);
+      this.lib = lib;
+      this.store = store;
+      this.app = app;
+      this.decider = decider;
+      this.settings = settings ?? store.loadSettings();
+      this.session = new Session(lib, 0, "mirror", decider);
+      this.newSession();
+    }
+    newSession(mode = "mirror", seed) {
+      this.session = new Session(this.lib, seed ?? randomU32(), mode, this.decider);
+      this.id = newId();
+      this.created = now();
+      this.status = "open";
+      this.savedTurns = -1;
+      return this.session.opener;
+    }
+    load(raw) {
+      const data = parseSessionFile(raw);
+      const id = checkId(String(data.id));
+      const s = Session.replay(this.lib, Number(data.seed), String(data.start_mode ?? "mirror"), Array.isArray(data.events) ? data.events : [], this.decider);
+      if (data.opener) s.opener = String(data.opener);
+      if (isMode(String(data.mode)) && data.mode !== s.mode) s.setMode(String(data.mode));
+      this.session = s;
+      this.id = id;
+      this.created = String(data.created ?? "");
+      this.status = "open";
+      this.savedTurns = s.events.length;
+    }
+    open(ref) {
+      this.load(this.store.readSession(ref));
+    }
+    unfinished() {
+      return listSessions(this.store).filter((s) => s.status === "open" && s.id !== this.id);
+    }
+    turn(text, signals) {
+      const result = this.session.turn(text, this.settings.cadence_sensing ? signals : null);
+      if (this.settings.auto_save_journal) this.writeSession();
+      return result;
+    }
+    setMode(mode) {
+      const opener = this.session.setMode(mode);
+      if (this.settings.auto_save_journal && this.session.events.length) this.writeSession();
+      return opener;
+    }
+    setSetting(key, value) {
+      if (!isSettingKey(key)) throw new RangeError(`unknown setting '${key}'`);
+      this.settings[key] = Boolean(value);
+      this.store.saveSettings(this.settings);
+    }
+    toFile() {
+      return {
+        format: "inkwell-session/1",
+        app: this.app,
+        id: this.id,
+        seed: this.session.seed,
+        start_mode: this.session.startMode,
+        mode: this.session.mode,
+        created: this.created,
+        updated: now(),
+        status: this.status,
+        opener: this.session.opener,
+        events: this.session.events
+      };
+    }
+    writeSession() {
+      const where = this.store.writeSession(checkId(this.id), JSON.stringify(this.toFile(), null, 2) + "\n");
+      this.savedTurns = this.session.events.length;
+      return where;
+    }
+    markdown() {
+      return markdown(this.session, this.id, this.created) + "\n";
+    }
+    /** Save now (JSON + Markdown). The session keeps going. */
+    save() {
+      const json = this.writeSession();
+      const md = this.store.writeJournal(this.id, this.markdown());
+      if (this.settings.analytics_mode && this.session.turns.length) {
+        const rep = analytics(this.session);
+        const st = this.store.loadAnalytics();
+        st.sessions[this.id] = { summary: rep.summary, families: rep.families };
+        this.store.saveAnalytics(st);
+      }
+      return { json, markdown: md };
+    }
+    unsaved() {
+      return this.session.events.length !== this.savedTurns && this.session.events.length > 0;
+    }
+    close(save = true) {
+      this.status = "closed";
+      return save && this.session.events.length ? this.save() : null;
+    }
+    badge(turn) {
+      if (!(this.settings.cadence_sensing && this.settings.show_cadence_badge) || turn.signals === null) return null;
+      return { ...turn.signals, length_vs_usual_pct: turn.lengthPct, state: CADENCE_NAMES[turn.cadence] };
+    }
+    entries() {
+      const out = [];
+      let ti = 0;
+      for (const e of this.session.events) {
+        if (e.type === "mode") out.push({ kind: "mode", mode: e.mode });
+        else {
+          const t = this.session.turns[ti++];
+          out.push({ kind: "turn", text: t.text, reply: t.reply, mode: t.mode, badge: this.badge(t) });
+        }
+      }
+      return out;
+    }
+    state() {
+      return {
+        session: { id: this.id, mode: this.session.mode, opener: this.session.opener, entries: this.entries(), unsaved: this.unsaved() },
+        settings: this.settings,
+        help: SETTING_HELP,
+        labels: SETTING_LABELS,
+        unfinished: this.unfinished()
+      };
+    }
+    exportFile(fmt) {
+      if (fmt === "md") return { name: `inkwell-${this.id}.md`, mime: "text/markdown", text: this.markdown() };
+      if (fmt === "json") return { name: `inkwell-${this.id}.json`, mime: "application/json", text: JSON.stringify(this.toFile(), null, 2) + "\n" };
+      if (fmt === "csv") {
+        if (!this.settings.analytics_mode) throw new Error("Session insights are off. Turn them on in Settings.");
+        return { name: `inkwell-${this.id}-insights.csv`, mime: "text/csv", text: familiesCsv(analytics(this.session).families) };
+      }
+      throw new RangeError("format must be md, json or csv");
+    }
+  };
+
+  // src/api.ts
+  var HttpError = class extends Error {
+    constructor(status, message) {
+      super(message);
+      __publicField(this, "status");
+      this.status = status;
+    }
+  };
+  var insightsOff = () => new HttpError(403, "Session insights are off. Turn them on in Settings.");
+  var Api = class {
+    constructor(journal) {
+      __publicField(this, "j");
+      this.j = journal;
+    }
+    get(path, query = new URLSearchParams()) {
+      const j = this.j;
+      switch (path) {
+        case "/api/state":
+          return j.state();
+        case "/api/map":
+          return reflectionMap(j.session);
+        case "/api/analytics":
+          if (!j.settings.analytics_mode) throw insightsOff();
+          return analytics(j.session);
+        case "/api/sessions":
+          return { sessions: listSessions(j.store) };
+        case "/api/export": {
+          const fmt = query.get("format") ?? "md";
+          if (fmt === "csv" && !j.settings.analytics_mode) throw insightsOff();
+          try {
+            return j.exportFile(fmt);
+          } catch (e) {
+            throw new HttpError(400, e.message);
+          }
+        }
+      }
+      throw new HttpError(404, "not found");
+    }
+    post(path, body) {
+      const j = this.j;
+      try {
+        switch (path) {
+          case "/api/turn": {
+            const text = String(body.text ?? "").trim();
+            if (!text) throw new HttpError(400, "empty entry");
+            const sig = body.signals && typeof body.signals === "object" && !Array.isArray(body.signals) ? body.signals : null;
+            const turn = j.turn(text, sig);
+            return { reply: turn.reply, badge: j.badge(turn) };
+          }
+          case "/api/mode":
+            return { opener: j.setMode(String(body.mode ?? "")) };
+          case "/api/settings":
+            j.setSetting(String(body.key ?? ""), Boolean(body.value));
+            return { settings: j.settings };
+          case "/api/save": {
+            if (!j.session.events.length) return { message: "Nothing to save yet - write something first." };
+            const paths = j.save();
+            return { message: "Saved. Keep writing whenever you like.", paths };
+          }
+          case "/api/new":
+            if (j.session.events.length) j.close(j.settings.auto_save_journal || j.unsaved());
+            return { opener: j.newSession(String(body.mode ?? "mirror")) };
+          case "/api/open":
+            if (j.session.events.length && j.settings.auto_save_journal) j.close(true);
+            j.open(String(body.id ?? ""));
+            return { ok: true };
+        }
+      } catch (e) {
+        if (e instanceof HttpError) throw e;
+        throw new HttpError(400, e.message);
+      }
+      throw new HttpError(404, "not found");
+    }
+  };
+
+  // src/browser/main.ts
+  var PREFIX = "inkwell:";
+  var MemoryStorage = class {
+    constructor() {
+      __publicField(this, "m", /* @__PURE__ */ new Map());
+    }
+    get length() {
+      return this.m.size;
+    }
+    key(i) {
+      return [...this.m.keys()][i] ?? null;
+    }
+    getItem(k) {
+      return this.m.get(k) ?? null;
+    }
+    setItem(k, v) {
+      this.m.set(k, v);
+    }
+    removeItem(k) {
+      this.m.delete(k);
+    }
+  };
+  function pickStorage() {
+    try {
+      const ls = globalThis.localStorage;
+      const probe = PREFIX + "probe";
+      ls.setItem(probe, "1");
+      ls.removeItem(probe);
+      return { kv: ls, persistent: true };
+    } catch {
+      return { kv: new MemoryStorage(), persistent: false };
+    }
+  }
+  var LocalStore = class {
+    constructor(kv) {
+      __publicField(this, "kv");
+      this.kv = kv;
+    }
+    put(key, text) {
+      try {
+        this.kv.setItem(PREFIX + key, text);
+      } catch {
+        throw new Error("this browser's storage is full - use Sessions > Download as JSON to keep a copy");
+      }
+    }
+    loadSettings() {
+      const raw = this.kv.getItem(PREFIX + "settings");
+      if (!raw) return { ...DEFAULT_SETTINGS };
+      try {
+        return cleanSettings(JSON.parse(raw));
+      } catch {
+        return { ...DEFAULT_SETTINGS };
+      }
+    }
+    saveSettings(s) {
+      this.put("settings", JSON.stringify(cleanSettings(s)));
+    }
+    writeSession(id, text) {
+      this.put("session:" + checkId(id), text);
+      return "this browser";
+    }
+    writeJournal(id, text) {
+      this.put("journal:" + checkId(id), text);
+      return "this browser";
+    }
+    readSession(ref) {
+      const raw = this.kv.getItem(PREFIX + "session:" + checkId(ref));
+      if (raw === null) throw new Error("no saved session '" + ref + "' in this browser");
+      return parseSessionFile(JSON.parse(raw));
+    }
+    sessionTexts() {
+      const out = [];
+      for (let i = 0; i < this.kv.length; i++) {
+        const k = this.kv.key(i);
+        if (k && k.startsWith(PREFIX + "session:")) out.push(this.kv.getItem(k) ?? "");
+      }
+      return out;
+    }
+    loadAnalytics() {
+      try {
+        const d = JSON.parse(this.kv.getItem(PREFIX + "analytics") ?? "");
+        if (d && d.format === "inkwell-analytics/1" && d.sessions) return d;
+      } catch {
+      }
+      return { format: "inkwell-analytics/1", sessions: {} };
+    }
+    saveAnalytics(store) {
+      this.put("analytics", JSON.stringify(store));
+    }
+  };
+  function makeBackend(kv, persistent) {
+    const lib = libraryFromData(prompts_default);
+    const store = new LocalStore(kv);
+    const journal = new Journal(lib, store, "inkwell-ts-browser");
+    const api = new Api(journal);
+    const wrap = (fn) => {
+      try {
+        return Promise.resolve(fn());
+      } catch (e) {
+        return Promise.reject(e instanceof HttpError ? e : new Error(e.message));
+      }
+    };
+    const post = (path, body) => wrap(() => api.post(path, body));
+    if (typeof window !== "undefined") {
+      window.addEventListener("beforeunload", (ev) => {
+        if (journal.unsaved()) {
+          ev.preventDefault();
+          ev.returnValue = "";
+        }
+      });
+    }
+    return {
+      persistent,
+      state: () => wrap(() => api.get("/api/state")),
+      turn: (text, signals) => post("/api/turn", { text, signals }),
+      setMode: (m) => post("/api/mode", { mode: m }),
+      setSetting: (k, v) => post("/api/settings", { key: k, value: v }),
+      save: () => wrap(() => {
+        const r = api.post("/api/save", {});
+        if (!r.paths) return r;
+        const f = journal.exportFile("json");
+        return { message: (persistent ? "Saved in this browser and downloaded " : "Downloaded ") + f.name + ". Keep writing whenever you like.", download: f };
+      }),
+      newSession: (m) => post("/api/new", { mode: m }),
+      openSession: (id) => post("/api/open", { id }),
+      sessions: () => wrap(() => api.get("/api/sessions")),
+      map: () => wrap(() => api.get("/api/map")),
+      analytics: () => wrap(() => api.get("/api/analytics")),
+      exportFile: (fmt) => wrap(() => api.get("/api/export", new URLSearchParams({ format: fmt }))),
+      importFile: (text) => wrap(() => {
+        const data = parseSessionFile(JSON.parse(text));
+        if (journal.session.events.length) journal.close(true);
+        journal.load(data);
+        journal.writeSession();
+        return { ok: true };
+      })
+    };
+  }
+  function start() {
+    const { kv, persistent } = pickStorage();
+    return makeBackend(kv, persistent);
+  }
+  return __toCommonJS(main_exports);
+})();
+</script>
+<script>InkwellUI.start(InkwellBrowser.start());</script>
+</body>
+</html>

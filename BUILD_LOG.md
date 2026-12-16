@@ -130,3 +130,32 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 - **SCRAWL edition replay: 13 of 13 scripted sessions (416 turns) are identical** to the Python golden files: every move, template, reply, Reflection Map and analytics number.
 - Added `inkwell-rs policy-table` for the three-way check, and a pluggable `Decider` in the Python engine, so the SCRAWL edition reuses the host without forking it.
 - Python suite: 61 tests, including 3 that run the VM. ruff and mypy --strict are clean.
+
+---
+
+## Entry 9 — Phase 4 Complete: TypeScript (December 16, 2026)
+
+**TypeScript (`ts/`)** runs on Node 22.18+ with no build step, because Node runs the `.ts` files directly. At run time it has no dependencies. `typescript` and `esbuild` are dev-only.
+- `src/text.ts`, `policy.ts`, `library.ts`, `engine.ts`, `report.ts`: the engine, following `docs/SPEC.md`.
+- `src/journal.ts`: save-anytime, autosave and resume, with pluggable storage.
+- `src/api.ts`: the web API without HTTP. It gives the same answers as the Python and Rust servers.
+- **Node CLI** (`node ts/src/node/cli.ts`, `npm run cli`): the same commands and slash commands as the other builds. It uses the same `~/.inkwell` files, written with atomic temp + fsync + rename, so any build can open a session that this one saved. `serve` runs the shared web page on 127.0.0.1 with the same Host, `X-Inkwell` and 1 MB guards. On a terminal, opt-in cadence uses key timing from readline keypress events and never records which key. On a pipe it measures latency only.
+- **No-install browser page** (`ts/standalone/inkwell.html`): one self-contained file with the page, styles, `web/ui.js`, the engine and the library. Open it from disk and start writing. It makes no network requests.
+  - Autosave after every reply goes to the browser's localStorage.
+  - **Save** and **Ctrl+S** save to localStorage and also download the session `.json`.
+  - On the next visit the page offers to resume an unfinished session.
+  - Sessions > **Open a saved file** loads a downloaded file, or one saved by another build.
+  - If localStorage is blocked, the page keeps the session in memory for that visit, and Save still downloads the file.
+  - `npm run build:web` rebuilds the file. `--check` fails if the committed copy is out of date.
+- Kept two edits that were uncommitted from the paused session, after checking each:
+  - `python/inkwell/text.py`: an empty lexicon phrase never matches. Before, it matched without advancing, so the scan looped forever. Rust already had this guard, and TypeScript now has it too.
+  - `web/ui.js`: the "Open a saved file" button, shown only when the backend can import a file (the browser build). Save now also triggers a download when the backend returns one.
+- **Measured:** 29 of 29 `node --test` tests pass:
+  - 14 golden parity checks. All 13 scripted sessions (416 turns) are identical to the Python golden files.
+  - The engine checks.
+  - The CLI end to end through a real child process with piped input.
+  - The server over real HTTP.
+  - The browser backend.
+  - A **real headless Chrome run of the standalone file**: write an entry, see the reply, confirm autosave to localStorage, press Ctrl+S and get the downloaded `.json`, reload, and resume.
+- `tsc --strict` is clean. Python: 62 tests pass with the rosetta VM, and ruff and mypy --strict are clean.
+

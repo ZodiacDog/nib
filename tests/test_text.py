@@ -60,3 +60,8 @@ def test_tail_needs_two_tokens(lib: Library) -> None:
     assert analyze("I tried but", lib.lexicon).tension == ""
     assert analyze("I tried but failed", lib.lexicon).tension == ""
     assert analyze("I tried but it failed", lib.lexicon).tension == "it failed"
+
+
+def test_scan_skips_empty_phrase() -> None:
+    toks = tokenize("I think maybe I think")
+    assert scan(toks, [[], tokenize("maybe")]) == [(2, 1)]

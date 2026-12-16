@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
+// Inkwell · contributor: Korg (AI assistant)
+// Files on disk for the Node CLI: the same ~/.inkwell layout (or $INKWELL_HOME) as the Python and Rust builds.
+
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { type AnalyticsStore, checkId, cleanSettings, DEFAULT_SETTINGS, parseSessionFile, type Settings, type Store } from "../journal.ts";
+
+export function home(): string {
+  return process.env.INKWELL_HOME || join(homedir(), ".inkwell");
+}
+
+/** Temp file in the same folder, fsync, rename: a crash leaves the old file or the new one, never half. */
+export function atomicWrite(path: string, text: string): void {
+  mkdirSync(dirname(path), { recursive: true });
+  const tmp = join(dirname(path), "." + basename(path) + "." + process.pid + "." + Date.now() + ".tmp");
+  try {
+    const fd = openSync(tmp, "w", 0o600);
+    try {
+      writeSync(fd, text);
+      fsyncSync(fd);
+    } finally {
+      closeSync(fd);
+    }
+    renameSync(tmp, path);
+  } catch (err) {
+    if (existsSync(tmp)) rmSync(tmp);
+    throw err;
+  }
+}
+
+export class FileStore implements Store {
+  root: string;
+  constructor(root: string = home()) {
+    this.root = root;
+  }
+  get sessionsDir(): string { return join(this.root, "sessions"); }
+  get journalDir(): string { return join(this.root, "journal"); }
+  get analyticsPath(): string { return join(this.root, "analytics.json"); }
+
+  loadSettings(): Settings {
+    const p = join(this.root, "config.json");
+    if (!existsSync(p)) return { ...DEFAULT_SETTINGS };
+    try {
+      return cleanSettings(JSON.parse(readFileSync(p, "utf8")));
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+  saveSettings(s: Settings): void {
+    atomicWrite(join(this.root, "config.json"), JSON.stringify(cleanSettings(s), null, 2) + "\n");
+  }
+  writeSession(id: string, text: string): string {
+    const p = join(this.sessionsDir, checkId(id) + ".json");
+    atomicWrite(p, text);
+    return p;
+  }
+  writeJournal(id: string, text: string): string {
+    const p = join(this.journalDir, checkId(id) + ".md");
+    atomicWrite(p, text);
+    return p;
+  }
+  readSession(ref: string): unknown {
+    const p = ref.endsWith(".json") ? ref : join(this.sessionsDir, checkId(ref) + ".json");
+    return parseSessionFile(JSON.parse(readFileSync(p, "utf8")));
+  }
+  sessionTexts(): string[] {
+    if (!existsSync(this.sessionsDir)) return [];
+    const out: string[] = [];
+    for (const f of readdirSync(this.sessionsDir)) {
+      if (!f.endsWith(".json") || f.startsWith(".")) continue;
+      try {
+        out.push(readFileSync(join(this.sessionsDir, f), "utf8"));
+      } catch {
+        // unreadable files are skipped, like the other builds
+      }
+    }
+    return out;
+  }
+  loadAnalytics(): AnalyticsStore {
+    try {
+      const d = JSON.parse(readFileSync(this.analyticsPath, "utf8"));
+      if (d && d.format === "inkwell-analytics/1" && d.sessions && typeof d.sessions === "object") return d as AnalyticsStore;
+    } catch {
+      // missing or damaged: start empty
+    }
+    return { format: "inkwell-analytics/1", sessions: {} };
+  }
+  saveAnalytics(store: AnalyticsStore): void {
+    atomicWrite(this.analyticsPath, JSON.stringify(store, null, 2) + "\n");
+  }
+}
