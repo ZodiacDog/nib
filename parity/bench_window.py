@@ -14,6 +14,7 @@ import statistics
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 args = sys.argv[1:]
@@ -29,7 +30,8 @@ from make_sessions import fuzz  # noqa: E402
 
 turns = int(args[0]) if args else 2000
 script = fuzz(4242, turns, with_signals=True)
-texts = [s for s in script["steps"] if "text" in s]
+steps: list[dict[str, Any]] = script["steps"]  # type: ignore[assignment]
+texts = [s for s in steps if "text" in s]
 lib = Library.load(ROOT / "library" / "prompts.json")
 has_window = "window" in Session.__init__.__code__.co_varnames
 for window in (["300", "1000", "open"] if has_window else ["(no window)"]):

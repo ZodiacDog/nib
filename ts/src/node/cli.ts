@@ -248,7 +248,8 @@ function usage(): string {
   analytics [--csv]       saved session insights
   settings [NAME on|off]  show or change settings (context_window 300|1000|open too)
   library                 library statistics
-  replay SCRIPT           replay a scripted session and print every decision as JSON`;
+  replay SCRIPT           replay a scripted session and print every decision as JSON
+  policy-table            decision tables on stdin -> results (for the SCRAWL four-way check)`;
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -277,6 +278,21 @@ export async function main(argv: string[]): Promise<number> {
     if (!args[1]) { console.error(usage()); return 2; }
     const script = JSON.parse(readFileSync(args[1], "utf8"));
     process.stdout.write(JSON.stringify(sortKeys(replayScript(lib, script))) + "\n");
+    return 0;
+  }
+  if (cmd === "policy-table") {
+    // stdin: {"cadence": [[8 ints]], "guard": [[5]], "policy": [[13]], "pick": [[r, n]], "gate": [[5]]}
+    // stdout: the same keys with one result per row (scrawl/check_scrawl.py --ts compares them with the VM)
+    const data = JSON.parse(readFileSync(0, "utf8")) as Record<string, number[][]>;
+    const rows = (k: string, n: number): number[][] => (Array.isArray(data[k]) ? data[k] : []).filter((r) => Array.isArray(r) && r.length === n);
+    const out = {
+      cadence: rows("cadence", 8).map((r) => P.classifyCadence(r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7])),
+      guard: rows("guard", 5).map((r) => P.fatigueGuard(r[0], r[1], r[2], r[3], r[4])),
+      policy: rows("policy", 13).map((r) => P.movePolicy(r.slice(0, 12), r[12])),
+      pick: rows("pick", 2).filter((r) => r[1] > 0).map((r) => P.pickIndex(r[0], r[1])),
+      gate: rows("gate", 5).map((r) => P.threadGate(r[0], r[1], r[2], r[3], r[4])),
+    };
+    process.stdout.write(JSON.stringify(out) + "\n");
     return 0;
   }
   if (cmd === "library") {
@@ -391,7 +407,8 @@ export function sortKeys(v: unknown): unknown {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  main(process.argv.slice(2)).then((code) => process.exit(code), (err: Error) => {
+  // exit only after stdout drains: a piped write over 64 KiB is asynchronous and process.exit would cut it
+  main(process.argv.slice(2)).then((code) => process.stdout.write("", () => process.exit(code)), (err: Error) => {
     console.error("inkwell-ts: " + err.message);
     process.exit(1);
   });

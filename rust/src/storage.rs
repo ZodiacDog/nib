@@ -136,7 +136,7 @@ pub fn session_path(id: &str) -> Result<PathBuf, String> {
 
 pub fn read_session(reference: &str) -> Result<Json, String> {
     let path = if reference.ends_with(".json") { PathBuf::from(reference) } else { session_path(reference)? };
-    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?; // code-cleaner: ignore[RS-TAINT-PATH] reviewed: a .json path is the user opening their own file; an id goes through session_path
     let data = Json::parse(&text)?;
     if data.get("format").and_then(Json::as_str) != Some("inkwell-session/1") {
         return Err(format!("{} is not an Inkwell session file", path.display()));

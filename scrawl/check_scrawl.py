@@ -4,13 +4,14 @@
 #!/usr/bin/env python3
 """Compile, round-trip and run Inkwell's SCRAWL programs on the real rosetta 1.4.0 VM.
 
-  python3 scrawl/check_scrawl.py [--rust rust/target/release/inkwell-rs] [--write-frames] [--json]
+  python3 scrawl/check_scrawl.py [--rust rust/target/release/inkwell-rs] [--ts ts/src/node/cli.ts] [--write-frames] [--json]
 
 1. Every program: 'rosetta check' (no notes), compile to frames/<name>.syn, decompile and recompile
    (bytes must be identical), the committed frame must match, and the sample input in the file must
    give its documented yields.
 2. Every case in each program's domain (boundaries plus seeded random cases) is run on the VM and
-   compared with python/inkwell/policy.py and, with --rust, with 'inkwell-rs policy-table'.
+   compared with python/inkwell/policy.py and, with --rust / --ts, with 'inkwell-rs policy-table' and
+   'node ts/src/node/cli.ts policy-table'.
 Exits 1 on any mismatch, 2 if rosetta is missing.
 """
 
@@ -115,9 +116,10 @@ def check_program(rosetta: str, name: str, write: bool) -> dict[str, Any]:
             "sample_yields": yielded(sample.stdout)}
 
 
-def rust_table(binary: str, domains: dict[str, list[tuple[int, ...]]]) -> dict[str, list[int]]:
+def rust_table(binary: str | list[str], domains: dict[str, list[tuple[int, ...]]]) -> dict[str, list[int]]:
     payload = json.dumps({KEYS[n]: [list(c) for c in cases] for n, cases in domains.items()})
-    out = subprocess.run([binary, "policy-table"], input=payload, capture_output=True, text=True, timeout=120, check=True)
+    cmd = [binary] if isinstance(binary, str) else binary
+    out = subprocess.run([*cmd, "policy-table"], input=payload, capture_output=True, text=True, timeout=120, check=True)
     data: dict[str, list[int]] = json.loads(out.stdout)
     return data
 
@@ -125,6 +127,7 @@ def rust_table(binary: str, domains: dict[str, list[tuple[int, ...]]]) -> dict[s
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--rust", help="inkwell-rs binary for the three-way table check")
+    ap.add_argument("--ts", help="ts/src/node/cli.ts (run with node) for the four-way table check")
     ap.add_argument("--write-frames", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
@@ -136,17 +139,21 @@ def main() -> int:
     programs = [check_program(vm.rosetta, n, args.write_frames) for n in PROGRAMS]
     domains = {n: DOMAINS[n]() for n in PROGRAMS}
     rust = rust_table(args.rust, domains) if args.rust else None
+    ts = rust_table(["node", args.ts], domains) if args.ts else None
     tables: dict[str, Any] = {}
     for name, cases in domains.items():
         with ThreadPoolExecutor(max_workers=8) as pool:
             got = list(pool.map(lambda c, n=name: vm.call(n, c), cases))
         py_ok = sum(1 for c, g in zip(cases, got, strict=True) if g == [PYTHON[name](c)])
         rs_ok = sum(1 for i, g in enumerate(got) if g == [rust[KEYS[name]][i]]) if rust else None
+        ts_ok = sum(1 for i, g in enumerate(got) if g == [ts[KEYS[name]][i]]) if ts else None
         fails = [{"inputs": list(c), "scrawl": g, "python": PYTHON[name](c)}
                  for c, g in zip(cases, got, strict=True) if g != [PYTHON[name](c)]][:5]
-        tables[name] = {"cases": len(cases), "python_agree": py_ok, "rust_agree": rs_ok, "failures": fails}
+        tables[name] = {"cases": len(cases), "python_agree": py_ok, "rust_agree": rs_ok, "ts_agree": ts_ok,
+                        "failures": fails}
     ok = all(p["ok"] for p in programs) and all(
         t["python_agree"] == t["cases"] and (t["rust_agree"] is None or t["rust_agree"] == t["cases"])
+        and (t["ts_agree"] is None or t["ts_agree"] == t["cases"])
         for t in tables.values())
     report = {"ok": ok, "rosetta": run(vm.rosetta, "--version").stdout.strip(), "programs": programs,
               "tables": tables, "vm_runs": vm.runs}
@@ -160,6 +167,7 @@ def main() -> int:
         total = sum(t["cases"] for t in tables.values())
         for name, t in tables.items():
             rs = f", Rust {t['rust_agree']}/{t['cases']}" if t["rust_agree"] is not None else ""
+            rs += f", TypeScript {t['ts_agree']}/{t['cases']}" if t["ts_agree"] is not None else ""
             print(f"  {name:<26} {t['cases']:>5} cases: Python {t['python_agree']}/{t['cases']}{rs}")
             for f in t["failures"]:
                 print(f"      MISMATCH {f}")

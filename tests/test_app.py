@@ -141,3 +141,12 @@ def test_cadence_meter() -> None:
     assert CadenceMeter(100).finish(5100, 3) == latency_only(100, 5100)
     assert latency_only(10, 5) == {"pause_before_start_ms": 0, "typing_wpm": 0, "edit_ratio_pct": 0,
                                    "burst_pause_count": 0}
+
+
+def test_open_rejects_a_session_id_that_is_not_a_plain_name(lib: Library, tmp_path: Path) -> None:
+    """A crafted file must not steer /export or autosave outside the journal folders."""
+    bad = tmp_path / "crafted.json"
+    bad.write_text(json.dumps({"format": "inkwell-session/1", "id": "../../evil", "seed": 1, "events": []}),
+                   encoding="utf-8")
+    with pytest.raises(ValueError):
+        Journal(lib).open(str(bad))

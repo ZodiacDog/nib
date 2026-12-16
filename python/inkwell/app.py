@@ -51,6 +51,7 @@ class Journal:
 
     def open(self, ref: str) -> None:
         data = storage.read_session(ref)
+        storage.session_path(str(data.get("id", "")))  # the id names files (/export, autosave): reject anything else
         self.session = Session.replay(self.lib, int(data["seed"]), str(data.get("start_mode", "mirror")),
                                       list(data.get("events", [])), self.decider,
                                       str(data.get("start_window", storage.DEFAULT_WINDOW)))

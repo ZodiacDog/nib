@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -e ".[dev]"
+      - run: pytest
+      - run: ruff check .
+      - run: mypy
+
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - run: cargo test --release
+      - run: cargo clippy --all-targets -- -D warnings
+
+  typescript:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ts
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build:web -- --check
+      - run: npm test
+
+  parity:
+    # Python, Rust, TypeScript and the SCRAWL edition against the golden records, the SCRAWL programs on the
+    # rosetta VM against all three, and session interop between the three CLIs.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: SCRAWL v1.4.0 rosetta VM (release binary, checksum pinned)
+        run: |
+          f=rosetta-v1.4.0-x86_64-unknown-linux-gnu
+          curl -fsSL -o "$f.tar.gz" "https://github.com/ZodiacDog/SCRAWL-v1.1/releases/download/v1.4.0/$f.tar.gz"
+          echo "8bf02694c945103a98abb16f41a748b4d2ce55de0b57c858aa151ae9c88250e4  $f.tar.gz" | sha256sum -c -
+          tar xzf "$f.tar.gz"
+          echo "ROSETTA=$PWD/$f/rosetta" >> "$GITHUB_ENV"
+      - run: cargo build --release --manifest-path rust/Cargo.toml
+      - run: npm ci
+        working-directory: ts
+      - run: python scripts/parity.py

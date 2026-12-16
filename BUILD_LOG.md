@@ -209,3 +209,54 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
   - Python: 75 pass. ruff and mypy --strict are clean.
   - Rust: 18 pass. Clippy is clean with `-D warnings`.
   - TypeScript: 38 pass, including headless Chrome changing the window in Settings. `tsc --strict` is clean.
+
+
+## Entry 11 — Phase 5 Complete: Cross-Language Parity Suite, Code Cleaner, README, CI (December 16, 2026)
+
+**Built:**
+- **`scripts/parity.py`, one command for all four languages.** It runs three checks:
+  - *Replay:* every parity session through Python, Rust, TypeScript and the SCRAWL edition, compared against the golden records.
+  - *Tables:* the five SCRAWL programs on the rosetta VM over their full test domains, compared with Python, Rust and TypeScript. TypeScript gained a `policy-table` command and `check_scrawl.py` gained `--ts`, so the table check is now four-way.
+  - *Interop:* a session written by each CLI, with `/window` and `/mode` changes, is exported by all three.
+
+  Any build that is missing is reported as not run, never counted as a pass.
+- **Code Cleaner 2.0.0 pass.** Findings and decisions are in `docs/CODE_CLEANER.md`.
+  - **Real bug fixed:** Python and Rust `Journal.open` trusted the session id inside a file. `/export` and autosave name files after that id, so a crafted file could write outside the journal folders. Both now reject any id that isn't `[0-9a-z-]`, as TypeScript already did, with a test in all three.
+- **Bug found by the parity suite:** the TypeScript CLI exited before a piped stdout drained, so a replay over 64 KiB came out cut off. It now exits after the drain.
+- `README.md`: what Inkwell is, how to run each version, how parity is proven, the layout, and the limitations.
+- `.github/workflows/ci.yml` has four jobs:
+  - Python on 3.10 and 3.13: pytest, ruff, mypy.
+  - Rust: test, clippy -D warnings.
+  - TypeScript: npm ci, tsc, standalone page check, tests including headless Chrome.
+  - Parity: rosetta v1.4.0 release binary with a pinned SHA-256, then `scripts/parity.py`.
+- mypy --strict now also covers `scripts/` and `parity/`. One existing type error in `bench_window.py` was fixed.
+
+**Measured (`python3 scripts/parity.py`, with ROSETTA set):**
+- Replay: **17/17 sessions (946 turns) match golden in Python, Rust, TypeScript and the SCRAWL edition.** Time per build:
+
+  | Build | Time |
+  |---|---|
+  | Rust | 0.07 s |
+  | Python | 1.1 s |
+  | TypeScript | 2.4 s |
+  | SCRAWL | 13.2 s |
+
+- Tables: **12,503/12,503 VM cases agree four ways** (SCRAWL = Python = Rust = TypeScript):
+
+  | Program | Cases |
+  |---|---|
+  | cadence | 1,050 |
+  | guard | 2,000 |
+  | policy | 1,693 |
+  | pick | 7,424 |
+  | thread gate | 336 |
+
+- Interop: for sessions written by each of the three CLIs, **all three builds produce identical Markdown and JSON exports.** The JSON's `app` and `updated` stamps are the exception, because they record which build exported the file and when.
+- Code Cleaner:
+  - hunt went from 3 proven / 140 warnings to **0 proven** (3 reviewed path reads suppressed inline, with the reason on the line) / 142 warnings. The warnings are SCRAWL countdown-loop idioms covered by the VM tables, and command-dispatcher complexity.
+  - analyze went from 628 to 593 issues (23 high, 54 medium, 516 low). Every high is triaged in `docs/CODE_CLEANER.md`.
+- Tests:
+  - Python: **76 pass** on 3.13 and on 3.10.22. ruff, and mypy --strict over 18 files, are clean.
+  - Rust: **19 pass**, and clippy -D warnings is clean.
+  - TypeScript: **39 pass**, and tsc --strict is clean. The standalone page is 96,198 bytes and up to date.
+- The CI steps were replayed locally in a clean copy of the tree (fresh venv, `npm ci`, rosetta downloaded and checksum-verified), and all passed. The workflow has not run on GitHub, because nothing has been pushed.

@@ -55,3 +55,11 @@ test("privacy: signals are cleaned to exactly four non-negative integers", () =>
   const t = s.turn("hello there friend", { pause_before_start_ms: -5, typing_wpm: "40", edit_ratio_pct: 3, burst_pause_count: 1, keys: "secret" });
   assert.deepStrictEqual(t.signals, { pause_before_start_ms: 0, typing_wpm: 40, edit_ratio_pct: 3, burst_pause_count: 1 });
 });
+
+test("open rejects a session id that is not a plain name", async () => {
+  const { Journal } = await import("../src/journal.ts");
+  const { FileStore } = await import("../src/node/store.ts");
+  const { tempHome } = await import("./helpers.ts");
+  const j = new Journal(lib, new FileStore(tempHome()), "inkwell-ts");
+  assert.throws(() => j.load({ format: "inkwell-session/1", id: "../../evil", seed: 1, events: [] }), /not a session id/);
+});

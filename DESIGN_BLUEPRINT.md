@@ -3,7 +3,7 @@
 **Creator:** Michael L. McKnight (ML) / ML Innovations Research Lab  
 **Contributor:** Korg (AI Assistant)  
 **Date:** December 13, 2026  
-**Status:** Signed off December 13, 2026 (BUILD_LOG Entry 4); amended December 16, 2026 (Section 11, context window)
+**Status:** Signed off December 13, 2026 (BUILD_LOG Entry 4); amended December 16, 2026 (Section 11, context window; Section 8, Phases 4–5)
 
 ---
 
@@ -194,7 +194,8 @@ If weekly usage is reached mid-build, each phase ends on a clean, tested, commit
 - **Phase 1:** Core shared `library/prompts.json` (220+ curated templates), `BUILD_LOG.md`, and complete Python core engine + CLI + local Web UI + opt-in Cadence & Analytics + unit tests.
 - **Phase 2:** Zero-dependency Rust crate (`inkwell-rs` CLI + Web UI + full tests + clippy clean).
 - **Phase 3:** SCRAWL v1.4.0 policy programs + compiled `.syn` frames + 100% Python/Rust/SCRAWL parity test harness.
-- **Phase 4:** Code Cleaner audit, honest README/docs, CI workflow, and final verification before ML reviews for GitHub publishing.
+- **Phase 4:** TypeScript engine, Node CLI and server, and a no-install browser page (added Dec 16, 2026; BUILD_LOG Entry 9).
+- **Phase 5:** Cross-language parity suite (`scripts/parity.py`, all four languages), Code Cleaner audit, honest README/docs, CI workflow, and final verification before ML reviews for GitHub publishing (BUILD_LOG Entry 11).
 
 ---
 

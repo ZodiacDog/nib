@@ -181,7 +181,7 @@ fn interactive(j: &mut Journal, opener: &str) -> Result<(), String> {
                     } else {
                         (format!("inkwell-{}.json", j.id), j.to_json().to_pretty())
                     };
-                    std::fs::write(&name, body + "\n").map_err(|e| e.to_string())?;
+                    std::fs::write(&name, body + "\n").map_err(|e| e.to_string())?; // code-cleaner: ignore[RS-TAINT-PATH] reviewed: j.id is checked against [0-9a-z-] in Journal::open / new
                     println!("Wrote {name}\n");
                 }
                 "new" => {

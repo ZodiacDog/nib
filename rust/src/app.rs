@@ -42,6 +42,8 @@ impl Journal {
 
     pub fn open(&mut self, reference: &str) -> Result<(), String> {
         let data = storage::read_session(reference)?;
+        // the id names files (/export, autosave): reject anything but [0-9a-z-]
+        storage::session_path(data.get("id").and_then(Json::as_str).unwrap_or(""))?;
         let seed = data.get("seed").and_then(Json::as_i64).ok_or("session has no seed")?;
         let start_mode = data.get("start_mode").and_then(Json::as_str).unwrap_or("mirror");
         let events = data.get("events").and_then(Json::as_array).cloned().unwrap_or_default();

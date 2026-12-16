@@ -119,7 +119,7 @@ impl Library {
     pub fn load(path: Option<&str>) -> Result<Library, String> {
         let p = path.map(str::to_string).or_else(|| std::env::var("INKWELL_LIBRARY").ok().filter(|s| !s.is_empty()));
         match p {
-            Some(p) => Library::parse(&std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"))?),
+            Some(p) => Library::parse(&std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"))?), // code-cleaner: ignore[RS-TAINT-PATH] reviewed: --library / INKWELL_LIBRARY is the user choosing their own prompts file
             None => Library::parse(BUNDLED),
         }
     }

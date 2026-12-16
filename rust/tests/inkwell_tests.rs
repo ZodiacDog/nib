@@ -377,3 +377,13 @@ fn context_window_limits_the_engine_not_the_journal() {
     let (code, _) = cli(&home, &["settings", "context_window", "12"], "");
     assert_eq!(code, 2);
 }
+
+#[test]
+fn open_rejects_a_session_id_that_is_not_a_plain_name() {
+    let _g = ENV.lock().unwrap();
+    let home = temp_home("crafted");
+    let bad = home.join("crafted.json");
+    std::fs::write(&bad, r#"{"format": "inkwell-session/1", "id": "../../evil", "seed": 1, "events": []}"#).unwrap();
+    let mut j = Journal::new(lib(), storage::Settings::default());
+    assert!(j.open(bad.to_str().unwrap()).is_err());
+}
