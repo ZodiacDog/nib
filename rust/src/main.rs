@@ -43,7 +43,7 @@ mod interrupt {
     extern "C" {
         fn signal(sig: i32, handler: extern "C" fn(i32)) -> usize;
         fn poll(fds: *mut PollFd, nfds: u64, timeout: i32) -> i32;
-        fn read(fd: i32, buf: *mut u8, count: usize) -> isize;
+        fn read(fd: i32, buf: *mut std::ffi::c_void, count: usize) -> isize;
     }
 
     /// One line from the terminal (without its newline), or None at end of input or after Ctrl+C.
@@ -66,7 +66,7 @@ mod interrupt {
             }
             let mut b = [0u8; 1];
             // SAFETY: b is one writable byte.
-            let n = unsafe { read(0, b.as_mut_ptr(), 1) };
+            let n = unsafe { read(0, b.as_mut_ptr().cast(), 1) };
             if n < 0 {
                 continue;
             }
