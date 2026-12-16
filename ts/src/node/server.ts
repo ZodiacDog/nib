@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
-// 'inkwell-ts serve': the shared web journal on 127.0.0.1 only, with the same guards as the other builds
-// (localhost Host header, X-Inkwell on every POST, 1 MB body limit, no external requests).
+// Nib · contributor: Korg (AI assistant)
+// 'nib-ts serve': the shared web journal on 127.0.0.1 only, with the same guards as the other builds
+// (localhost Host header, X-Nib on every POST, 1 MB body limit, no external requests).
 
 import { readFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -34,7 +34,7 @@ export function makeServer(api: Api, webRoot: string): Server {
     const port = addr && typeof addr === "object" ? addr.port : 0;
     const host = req.headers.host ?? "";
     if (host !== "127.0.0.1:" + port && host !== "localhost:" + port) {
-      json(res, 403, { error: "Inkwell only answers on localhost" });
+      json(res, 403, { error: "Nib only answers on localhost" });
       return;
     }
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -52,7 +52,7 @@ export function makeServer(api: Api, webRoot: string): Server {
       else json(res, 404, { error: "not found" });
       return;
     }
-    if (req.method !== "POST" || req.headers["x-inkwell"] !== "1") {
+    if (req.method !== "POST" || req.headers["x-nib"] !== "1") {
       json(res, 403, { error: "forbidden" });
       return;
     }

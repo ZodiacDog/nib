@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """Stages 2 and 3: the cadence classifier, fatigue guard, move policy and template pick.
 
 These are pure functions over small integers. The same rules are written in SCRAWL

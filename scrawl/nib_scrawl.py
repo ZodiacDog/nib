@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 #!/usr/bin/env python3
-"""Inkwell, SCRAWL edition: every decision is made by SCRAWL programs on the rosetta 1.4.0 VM.
+"""Nib, SCRAWL edition: every decision is made by SCRAWL programs on the rosetta 1.4.0 VM.
 
-  python3 scrawl/inkwell_scrawl.py                 # an interactive journal (same commands as 'inkwell')
-  python3 scrawl/inkwell_scrawl.py replay SCRIPT   # the parity replay format, decided by SCRAWL
+  python3 scrawl/nib_scrawl.py                 # an interactive journal (same commands as 'nib')
+  python3 scrawl/nib_scrawl.py replay SCRIPT   # the parity replay format, decided by SCRAWL
 
 SCRAWL is a register machine with no strings, so the Python host reads the text, keeps the journal
 and fills the templates; it also keeps the context-window index (300 / 1,000 words or Open), because
@@ -25,10 +25,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "python"))
 sys.path.insert(0, str(HERE))
 
-from inkwell import policy as P  # noqa: E402
-from inkwell.app import Journal  # noqa: E402
-from inkwell.cli import interactive, replay_script, resume_answer  # noqa: E402
-from inkwell.library import Library  # noqa: E402
+from nib import policy as P  # noqa: E402
+from nib.app import Journal  # noqa: E402
+from nib.cli import interactive, replay_script, resume_answer  # noqa: E402
+from nib.library import Library  # noqa: E402
 from scrawl_vm import VM, RosettaMissingError  # noqa: E402
 
 
@@ -72,7 +72,7 @@ def main(argv: list[str]) -> int:
     opener = journal.session.opener
     first_line = None
     pending = journal.unfinished()
-    if pending and sys.stdin.isatty():  # same resume offer as 'inkwell'
+    if pending and sys.stdin.isatty():  # same resume offer as 'nib'
         last = pending[0]
         try:
             ans = input(f"You have an unfinished entry from {last['updated'][:16].replace('T', ' ')} "

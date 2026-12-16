@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """Stage 4 data: the shared conversational library (library/prompts.json)."""
 
 from __future__ import annotations
@@ -40,20 +40,20 @@ class LibraryError(ValueError):
 
 
 def default_library_path() -> Path:
-    env = os.environ.get("INKWELL_LIBRARY")
+    env = (os.environ.get("NIB_LIBRARY") or os.environ.get("INKWELL_LIBRARY"))
     if env:
         return Path(env)
     here = Path(__file__).resolve().parent
     for cand in (here / "data" / "prompts.json", here.parent.parent / "library" / "prompts.json"):
         if cand.is_file():
             return cand
-    raise LibraryError("library/prompts.json not found; set INKWELL_LIBRARY to its path")
+    raise LibraryError("library/prompts.json not found; set NIB_LIBRARY to its path")
 
 
 class Library:
     def __init__(self, data: dict[str, Any]) -> None:
-        if data.get("format") != "inkwell-library/1":
-            raise LibraryError("not an inkwell-library/1 file")
+        if data.get("format") not in ("nib-library/1", "inkwell-library/1"):
+            raise LibraryError("not a nib-library/1 file")
         self.version: str = str(data.get("version", ""))
         self.families: list[Family] = []
         for pos, fam in enumerate(data["families"]):

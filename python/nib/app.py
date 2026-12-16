@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """The journal: one session plus settings, autosave, save-anytime and resume. Used by the CLI and web UI."""
 
 from __future__ import annotations
@@ -82,7 +82,7 @@ class Journal:
         return opener
 
     def set_window(self, window: str) -> None:
-        """Change how far back Inkwell looks, for this session and for new ones. The journal keeps everything."""
+        """Change how far back Nib looks, for this session and for new ones. The journal keeps everything."""
         self.session.set_window(window)
         self.window = window
         storage.save_window(window)
@@ -97,7 +97,7 @@ class Journal:
 
     # saving -------------------------------------------------------------------------------
     def to_dict(self) -> dict[str, Any]:
-        return {"format": "inkwell-session/1", "app": f"inkwell-python {__version__}", "id": self.id,
+        return {"format": "nib-session/1", "app": f"nib-python {__version__}", "id": self.id,
                 "seed": self.session.seed, "start_mode": self.session.start_mode,
                 "mode": self.session.mode, "start_window": self.session.start_window,
                 "window": self.session.window, "created": self.created, "updated": now(),

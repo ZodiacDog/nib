@@ -1,9 +1,20 @@
 # Changelog
 
-All notable changes to Inkwell. Creator: Michael L. McKnight (ML), ML Innovations Research Lab.
+All notable changes to Nib. Creator: Michael L. McKnight (ML), ML Innovations Research Lab.
 Contributor: Korg (AI assistant).
 
 ## 1.0.0 - December 16, 2026
+
+### Renamed
+- **Formerly Inkwell.** The name changed to **Nib** on December 16, 2026, because of the INKWELL AI
+  trademark application and the crowding of that name. Commands are now `nib`, `nib-rs`, `nib-ts` and
+  `scrawl/nib_scrawl.py`; packages and the Rust crate are `nib-journal`; data lives in `~/.nib`
+  (or `$NIB_HOME`).
+- Old saves carry over: if `~/.nib` does not exist and `~/.inkwell` does, the old folder is copied to
+  `~/.nib` (never overwriting an existing `~/.nib`). `$INKWELL_HOME` and `$INKWELL_LIBRARY` still work
+  when the new variables are unset. Session, analytics and library files written with the old
+  `inkwell-.../1` format tags are still read, and the browser page copies localStorage entries saved
+  under the old `inkwell:` prefix to `nib:`.
 
 First complete release, in four versions that give identical results: Python, Rust, TypeScript
 (including a browser page that needs nothing installed) and SCRAWL.
@@ -14,7 +25,7 @@ First complete release, in four versions that give identical results: Python, Ru
 - Terminal journal, local web journal on 127.0.0.1, save anytime, autosave, resume of unfinished
   sessions, Markdown and JSON export.
 - Opt-in cadence sensing and Analytics, both off by default and kept on this computer only.
-- Context window (ML's idea): 300 words, 1,000 words (default) or Open. It limits only what Inkwell
+- Context window (ML's idea): 300 words, 1,000 words (default) or Open. It limits only what Nib
   looks at; the saved journal always keeps every word.
 - `scripts/parity.py`: replays 17 scripted sessions (946 turns) in all four versions, checks the five
   SCRAWL decision programs on the rosetta VM against Python, Rust and TypeScript (12,503 cases), and

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 // The shared conversational library (library/prompts.json).
 
 import { type Lexicon, makeLexicon } from "./text.ts";
@@ -16,7 +16,7 @@ export interface Library { version: string; families: Family[]; openers: Record<
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function libraryFromData(data: any): Library {
-  if (!data || data.format !== "inkwell-library/1") throw new Error("not an inkwell-library/1 file");
+  if (!data || data.format !== "nib-library/1" && data.format !== "inkwell-library/1") throw new Error("not a nib-library/1 file");
   const families: Family[] = (data.families as Array<{ id: number; key: string; label: string; purpose: string; templates: string[] }>).map((f, pos) => {
     if (f.id !== pos) throw new Error(`family ids must be 0..11 in order (bad id at ${pos})`);
     if (!f.templates || f.templates.length === 0) throw new Error(`family ${f.key} has no templates`);

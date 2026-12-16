@@ -1,19 +1,19 @@
 [package]
-name = "inkwell"
+name = "nib-journal"
 version = "1.0.0"
 edition = "2021"
 rust-version = "1.70"
-description = "Inkwell: a local, offline journal that asks back (ELIZA-inspired, zero AI calls)."
+description = "Nib: a local, offline journal that asks back (ELIZA-inspired, zero AI calls)."
 license = "MIT"
 authors = ["Michael L. McKnight (ML Innovations Research Lab)", "Korg (AI assistant, contributor)"]
 publish = false
 
 [lib]
-name = "inkwell"
+name = "nib"
 path = "src/lib.rs"
 
 [[bin]]
-name = "inkwell-rs"
+name = "nib-rs"
 path = "src/main.rs"
 
 [dependencies]

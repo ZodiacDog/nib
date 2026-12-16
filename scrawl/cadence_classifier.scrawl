@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════
-# Inkwell · cadence_classifier.scrawl - opt-in cadence state (SPEC section 3) · SCRAWL (ROSETTA v1.4.0)
+# Nib · cadence_classifier.scrawl - opt-in cadence state (SPEC section 3) · SCRAWL (ROSETTA v1.4.0)
 #
 # Inputs: R1 = enabled (1 only when the user opted in and sent signals)
 #         R2 = pause_s  R3 = wpm  R4 = edit_pct  R5 = bursts
@@ -13,7 +13,7 @@
 # so 'if R0: goto L else: goto L' is an unconditional jump. R9 takes
 # the compare-and-swap results; R100 and up are scratch registers.
 # scrawl/check_scrawl.py runs this on the rosetta 1.4.0 VM and checks it
-# against python/inkwell/policy.py and rust/src/policy.rs.
+# against python/nib/policy.py and rust/src/policy.rs.
 #
 # Author: Michael L. McKnight (ML) · ML Innovations Research Lab
 # Contributor: Korg (AI assistant) · MIT License

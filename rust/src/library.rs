@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 //! The shared conversational library (library/prompts.json), embedded at build time.
 
 use crate::json::Json;
@@ -55,8 +55,9 @@ pub fn mode_name(mode: &str) -> &'static str {
 
 impl Library {
     pub fn from_json(data: &Json) -> Result<Library, String> {
-        if data.get("format").and_then(Json::as_str) != Some("inkwell-library/1") {
-            return Err("not an inkwell-library/1 file".into());
+        let format = data.get("format").and_then(Json::as_str);
+        if format != Some("nib-library/1") && format != Some("inkwell-library/1") {
+            return Err("not a nib-library/1 file".into());
         }
         let fams = data
             .get("families")
@@ -157,16 +158,21 @@ impl Library {
         Library::from_json(&Json::parse(text)?)
     }
 
-    /// --library PATH, then $INKWELL_LIBRARY, then the copy built into the binary.
+    /// --library PATH, then $NIB_LIBRARY, then the copy built into the binary.
     pub fn load(path: Option<&str>) -> Result<Library, String> {
         let p = path.map(str::to_string).or_else(|| {
-            std::env::var("INKWELL_LIBRARY")
+            std::env::var("NIB_LIBRARY")
                 .ok()
                 .filter(|s| !s.is_empty())
+                .or_else(|| {
+                    std::env::var("INKWELL_LIBRARY")
+                        .ok()
+                        .filter(|s| !s.is_empty())
+                })
         });
         match p {
             #[rustfmt::skip] // keeps the reviewed-finding comment on the line Code Cleaner checks
-            Some(p) => Library::parse(&std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"))?), // code-cleaner: ignore[RS-TAINT-PATH] reviewed: --library / INKWELL_LIBRARY is the user choosing their own prompts file
+            Some(p) => Library::parse(&std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"))?), // code-cleaner: ignore[RS-TAINT-PATH] reviewed: --library / NIB_LIBRARY is the user choosing their own prompts file
             None => Library::parse(BUNDLED),
         }
     }

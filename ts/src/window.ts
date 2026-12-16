@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 // The adjustable context window (docs/SPEC.md section 2a): what the engine looks at.
 // 300 or 1,000 words, or Open (the whole current session, with the last 1,000 words weighted double).
 // Incremental: each turn is added once and evicted once. The saved journal is never touched.
@@ -10,8 +10,8 @@ export type Window = (typeof WINDOWS)[number];
 export const DEFAULT_WINDOW: Window = "1000";
 /** Open mode: how far back counts as "recent" for weighting and resurfacing threads. */
 export const RECENT_WORDS = 1000;
-export const WINDOW_LABEL = "How far back Inkwell looks";
-export const WINDOW_HELP = "Inkwell follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, " +
+export const WINDOW_LABEL = "How far back Nib looks";
+export const WINDOW_HELP = "Nib follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, " +
   "or everything in this session when set to Open; your saved journal always keeps every word.";
 export const WINDOW_CHOICES: Record<Window, string> = { "300": "Last 300 words", "1000": "Last 1,000 words (default)", open: "Open: this whole session" };
 

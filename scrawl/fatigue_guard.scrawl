@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════
-# Inkwell · fatigue_guard.scrawl - when to offer a gentle wrap-up (SPEC section 4) · SCRAWL (ROSETTA v1.4.0)
+# Nib · fatigue_guard.scrawl - when to offer a gentle wrap-up (SPEC section 4) · SCRAWL (ROSETTA v1.4.0)
 #
 # Inputs: R1 = turn index  R2 = median_prev  R3 = length_pct
 #         R4 = turns since the last wrap-up offer (255 = never)
@@ -14,7 +14,7 @@
 # so 'if R0: goto L else: goto L' is an unconditional jump. R9 takes
 # the compare-and-swap results; R100 and up are scratch registers.
 # scrawl/check_scrawl.py runs this on the rosetta 1.4.0 VM and checks it
-# against python/inkwell/policy.py and rust/src/policy.rs.
+# against python/nib/policy.py and rust/src/policy.rs.
 #
 # Author: Michael L. McKnight (ML) · ML Innovations Research Lab
 # Contributor: Korg (AI assistant) · MIT License

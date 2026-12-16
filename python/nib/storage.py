@@ -1,15 +1,16 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """Local storage: settings, crash-safe session files, journal exports and the opt-in analytics store.
 
-Everything lives under ~/.inkwell (or $INKWELL_HOME). Nothing is ever sent anywhere.
+Everything lives under ~/.nib (or $NIB_HOME). Nothing is ever sent anywhere.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import shutil
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -21,30 +22,60 @@ DEFAULT_SETTINGS: dict[str, bool] = {
     "auto_save_journal": True,
 }
 SETTING_HELP: dict[str, str] = {
-    "cadence_sensing": "Lets Inkwell notice how you type (pauses, speed, corrections) as four summary "
+    "cadence_sensing": "Lets Nib notice how you type (pauses, speed, corrections) as four summary "
                        "numbers per entry, to time its questions; your keystrokes are never saved.",
-    "show_cadence_badge": "Shows you the exact numbers Inkwell noticed after each entry.",
+    "show_cadence_badge": "Shows you the exact numbers Nib noticed after each entry.",
     "analytics_mode": "Keeps a private summary of your sessions on this computer so you can see "
                       "patterns over time.",
     "auto_save_journal": "Saves your journal after every reply, so nothing is lost if the window closes.",
 }
 WINDOW_OPTIONS = ("300", "1000", "open")
 DEFAULT_WINDOW = "1000"
-WINDOW_LABEL = "How far back Inkwell looks"
-WINDOW_HELP = ("Inkwell follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, "
+WINDOW_LABEL = "How far back Nib looks"
+WINDOW_HELP = ("Nib follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, "
                "or everything in this session when set to Open; your saved journal always keeps every word.")
 WINDOW_CHOICES = {"300": "Last 300 words", "1000": "Last 1,000 words (default)", "open": "Open: this whole session"}
 SETTING_LABELS: dict[str, str] = {
     "cadence_sensing": "Notice my typing rhythm",
-    "show_cadence_badge": "Show me what Inkwell noticed",
+    "show_cadence_badge": "Show me what Nib noticed",
     "analytics_mode": "Keep session insights",
     "auto_save_journal": "Autosave after every reply",
 }
 
 
+SESSION_FORMATS = ("nib-session/1", "inkwell-session/1")  # the second is the name before 2026-12-16
+ANALYTICS_FORMATS = ("nib-analytics/1", "inkwell-analytics/1")
+
+
+def is_session(data: Any) -> bool:
+    return isinstance(data, dict) and data.get("format") in SESSION_FORMATS
+
+
 def home() -> Path:
-    env = os.environ.get("INKWELL_HOME")
-    return Path(env) if env else Path.home() / ".inkwell"
+    """$NIB_HOME, else $INKWELL_HOME (the old name), else ~/.nib.
+
+    If ~/.nib does not exist yet but the old ~/.inkwell does, ~/.inkwell is copied to ~/.nib once,
+    so every saved journal, setting and insight carries over. The old folder is left as it was.
+    """
+    env = os.environ.get("NIB_HOME") or os.environ.get("INKWELL_HOME")
+    if env:
+        return Path(env)
+    new = Path.home() / ".nib"
+    old = Path.home() / ".inkwell"
+    if not new.exists() and old.is_dir():
+        _migrate(old, new)
+        if not new.exists():
+            return old  # copy failed: keep using the old folder rather than lose sight of it
+    return new
+
+
+def _migrate(old: Path, new: Path) -> None:
+    tmp = new.with_name(f".nib.migrating-{os.getpid()}")
+    try:
+        shutil.copytree(old, tmp)
+        os.replace(tmp, new)
+    except OSError:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def sessions_dir() -> Path:
@@ -123,8 +154,8 @@ def session_path(session_id: str) -> Path:
 def read_session(ref: str) -> dict[str, Any]:
     path = Path(ref) if ref.endswith(".json") else session_path(ref)
     data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict) or data.get("format") != "inkwell-session/1":
-        raise ValueError(f"{path} is not an Inkwell session file")
+    if not isinstance(data, dict) or data.get("format") not in SESSION_FORMATS:
+        raise ValueError(f"{path} is not a Nib session file")
     return data
 
 
@@ -138,7 +169,7 @@ def list_sessions() -> list[dict[str, Any]]:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if not isinstance(data, dict) or data.get("format") != "inkwell-session/1":
+        if not isinstance(data, dict) or data.get("format") not in SESSION_FORMATS:
             continue
         turns = [e for e in data.get("events", []) if e.get("type") == "turn"]
         preview = turns[0]["text"][:60] if turns else ""
@@ -158,11 +189,11 @@ def load_analytics_store() -> dict[str, Any]:
     if path.is_file():
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(data, dict) and data.get("format") == "inkwell-analytics/1":
+            if isinstance(data, dict) and data.get("format") in ANALYTICS_FORMATS:
                 return data
         except (OSError, ValueError):
             pass
-    return {"format": "inkwell-analytics/1", "sessions": {}}
+    return {"format": "nib-analytics/1", "sessions": {}}
 
 
 def record_analytics(session_id: str, report: dict[str, Any]) -> None:

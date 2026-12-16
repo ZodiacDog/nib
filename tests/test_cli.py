@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 from __future__ import annotations
 
 import builtins
@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from inkwell import cli, storage
+from nib import cli, storage
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -35,7 +35,7 @@ def test_library_and_replay(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_interactive_session(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
-                             inkwell_home: Path, tmp_path: Path) -> None:
+                             nib_home: Path, tmp_path: Path) -> None:
     monkeypatch.chdir(tmp_path)
     feed(monkeypatch, ["I think the orchard always needs more work than I plan.", "", "/save", "/help",
                        "/mode", "/mode feynman", "Pruning means cutting branches so light gets in.", "/map",
@@ -46,7 +46,7 @@ def test_interactive_session(monkeypatch: pytest.MonkeyPatch, capsys: pytest.Cap
     assert "Saved (still writing)" in out and "Feynman mode." in out and "Reflection Map" in out
     assert "analytics_mode is now on" in out and "Usage: /set" in out and "This session:" in out
     assert "Unknown command" in out and "Take care." in out
-    assert len(list(tmp_path.glob("inkwell-*.md"))) == 1 and len(list(tmp_path.glob("inkwell-*.json"))) == 1
+    assert len(list(tmp_path.glob("nib-*.md"))) == 1 and len(list(tmp_path.glob("nib-*.json"))) == 1
     sessions = storage.list_sessions()
     assert len(sessions) == 2 and all(s["status"] == "closed" for s in sessions)
 
@@ -95,11 +95,11 @@ def test_cadence_latency_fallback(monkeypatch: pytest.MonkeyPatch, capsys: pytes
     capsys.readouterr()
     feed(monkeypatch, ["Typing through a pipe, not a terminal, so only latency is known.", "/quit"])
     cli.main(["new"])
-    assert "what Inkwell noticed" in capsys.readouterr().out
+    assert "what Nib noticed" in capsys.readouterr().out
 
 
 def test_resume_answer_keeps_a_sentence_typed_at_the_question() -> None:
-    from inkwell.cli import resume_answer
+    from nib.cli import resume_answer
     assert resume_answer("") == (True, None)
     assert resume_answer("Y") == (True, None)
     assert resume_answer("yes") == (True, None)

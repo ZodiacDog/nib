@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
-//! Local storage under ~/.inkwell (or $INKWELL_HOME): settings, crash-safe session files,
+// Nib · contributor: Korg (AI assistant)
+//! Local storage under ~/.nib (or $NIB_HOME): settings, crash-safe session files,
 //! journal exports and the opt-in analytics store. Same formats as the Python build.
 
 use crate::json::Json;
@@ -18,19 +18,19 @@ pub const SETTING_KEYS: [&str; 4] = [
 pub const DEFAULTS: [bool; 4] = [false, false, false, true];
 pub const SETTING_LABELS: [&str; 4] = [
     "Notice my typing rhythm",
-    "Show me what Inkwell noticed",
+    "Show me what Nib noticed",
     "Keep session insights",
     "Autosave after every reply",
 ];
 pub const SETTING_HELP: [&str; 4] = [
-    "Lets Inkwell notice how you type (pauses, speed, corrections) as four summary numbers per entry, to time its questions; your keystrokes are never saved.",
-    "Shows you the exact numbers Inkwell noticed after each entry.",
+    "Lets Nib notice how you type (pauses, speed, corrections) as four summary numbers per entry, to time its questions; your keystrokes are never saved.",
+    "Shows you the exact numbers Nib noticed after each entry.",
     "Keeps a private summary of your sessions on this computer so you can see patterns over time.",
     "Saves your journal after every reply, so nothing is lost if the window closes.",
 ];
 
-pub const WINDOW_LABEL: &str = "How far back Inkwell looks";
-pub const WINDOW_HELP: &str = "Inkwell follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, or everything in this session when set to Open; your saved journal always keeps every word.";
+pub const WINDOW_LABEL: &str = "How far back Nib looks";
+pub const WINDOW_HELP: &str = "Nib follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, or everything in this session when set to Open; your saved journal always keeps every word.";
 pub const WINDOW_CHOICES: [(&str, &str); 3] = [
     ("300", "Last 300 words"),
     ("1000", "Last 1,000 words (default)"),
@@ -73,16 +73,61 @@ impl Settings {
     }
 }
 
-pub fn home() -> PathBuf {
-    if let Ok(h) = std::env::var("INKWELL_HOME") {
-        if !h.is_empty() {
-            return PathBuf::from(h);
+/// Session and analytics format tags: the current ones, then the ones written before the app was renamed
+/// from Inkwell on 2026-12-16. Old files stay readable.
+pub fn is_session_format(f: Option<&str>) -> bool {
+    matches!(f, Some("nib-session/1") | Some("inkwell-session/1"))
+}
+
+pub fn is_analytics_format(f: Option<&str>) -> bool {
+    matches!(f, Some("nib-analytics/1") | Some("inkwell-analytics/1"))
+}
+
+fn env_path(name: &str) -> Option<PathBuf> {
+    std::env::var(name)
+        .ok()
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    fs::create_dir_all(to)?;
+    for entry in fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            fs::copy(entry.path(), &target)?;
         }
+    }
+    Ok(())
+}
+
+/// $NIB_HOME, else $INKWELL_HOME (the old name), else ~/.nib.
+///
+/// If ~/.nib does not exist yet but the old ~/.inkwell does, ~/.inkwell is copied to ~/.nib once,
+/// so every saved journal, setting and insight carries over. The old folder is left as it was.
+pub fn home() -> PathBuf {
+    if let Some(h) = env_path("NIB_HOME").or_else(|| env_path("INKWELL_HOME")) {
+        return h;
     }
     let base = std::env::var("HOME")
         .or_else(|_| std::env::var("USERPROFILE"))
         .unwrap_or_else(|_| ".".into());
-    PathBuf::from(base).join(".inkwell")
+    let new = PathBuf::from(&base).join(".nib");
+    let old = PathBuf::from(&base).join(".inkwell");
+    if !new.exists() && old.is_dir() {
+        let tmp = PathBuf::from(&base).join(format!(".nib.migrating-{}", std::process::id()));
+        let copied = copy_dir(&old, &tmp).and_then(|_| fs::rename(&tmp, &new));
+        if copied.is_err() {
+            let _ = fs::remove_dir_all(&tmp);
+            if !new.exists() {
+                return old; // copy failed: keep using the old folder rather than lose sight of it
+            }
+        }
+    }
+    new
 }
 
 pub fn sessions_dir() -> PathBuf {
@@ -186,8 +231,8 @@ pub fn read_session(reference: &str) -> Result<Json, String> {
     };
     let text = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?; // code-cleaner: ignore[RS-TAINT-PATH] reviewed: a .json path is the user opening their own file; an id goes through session_path
     let data = Json::parse(&text)?;
-    if data.get("format").and_then(Json::as_str) != Some("inkwell-session/1") {
-        return Err(format!("{} is not an Inkwell session file", path.display()));
+    if !is_session_format(data.get("format").and_then(Json::as_str)) {
+        return Err(format!("{} is not a Nib session file", path.display()));
     }
     Ok(data)
 }
@@ -233,7 +278,7 @@ pub fn list_sessions() -> Vec<SessionInfo> {
         let Ok(data) = Json::parse(&text) else {
             continue;
         };
-        if data.get("format").and_then(Json::as_str) != Some("inkwell-session/1") {
+        if !is_session_format(data.get("format").and_then(Json::as_str)) {
             continue;
         }
         let turns: Vec<&Json> = data
@@ -272,7 +317,7 @@ pub fn list_sessions() -> Vec<SessionInfo> {
 pub fn load_analytics_store() -> Json {
     if let Ok(text) = fs::read_to_string(analytics_path()) {
         if let Ok(data) = Json::parse(&text) {
-            if data.get("format").and_then(Json::as_str) == Some("inkwell-analytics/1")
+            if is_analytics_format(data.get("format").and_then(Json::as_str))
                 && matches!(data.get("sessions"), Some(Json::Obj(_)))
             {
                 return data;
@@ -280,7 +325,7 @@ pub fn load_analytics_store() -> Json {
         }
     }
     Json::obj(vec![
-        ("format", Json::s("inkwell-analytics/1")),
+        ("format", Json::s("nib-analytics/1")),
         ("sessions", Json::Obj(vec![])),
     ])
 }
@@ -307,7 +352,7 @@ pub fn record_analytics(id: &str, report: &Json) -> std::io::Result<()> {
         ]),
     ));
     let out = Json::obj(vec![
-        ("format", Json::s("inkwell-analytics/1")),
+        ("format", Json::s("nib-analytics/1")),
         ("sessions", Json::Obj(sessions)),
     ]);
     atomic_write(&analytics_path(), &(out.to_pretty() + "\n"))

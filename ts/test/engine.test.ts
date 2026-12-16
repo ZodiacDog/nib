@@ -60,6 +60,6 @@ test("open rejects a session id that is not a plain name", async () => {
   const { Journal } = await import("../src/journal.ts");
   const { FileStore } = await import("../src/node/store.ts");
   const { tempHome } = await import("./helpers.ts");
-  const j = new Journal(lib, new FileStore(tempHome()), "inkwell-ts");
-  assert.throws(() => j.load({ format: "inkwell-session/1", id: "../../evil", seed: 1, events: [] }), /not a session id/);
+  const j = new Journal(lib, new FileStore(tempHome()), "nib-ts");
+  assert.throws(() => j.load({ format: "nib-session/1", id: "../../evil", seed: 1, events: [] }), /not a session id/);
 });

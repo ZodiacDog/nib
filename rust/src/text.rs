@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 //! Stage 1: the text and discourse analyzer (docs/SPEC.md section 1).
 
 use std::collections::{HashMap, HashSet};

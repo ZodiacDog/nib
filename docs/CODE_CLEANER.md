@@ -5,8 +5,8 @@ Tool: Code Cleaner 2.0.0. It ran over `python rust/src scrawl ts/src ts/test scr
 ```bash
 code-cleaner hunt    python rust/src scrawl ts/src ts/test scripts parity tests web
 code-cleaner analyze python rust/src scrawl ts/src ts/test scripts parity tests web --project-root . \
-  --known-module inkwell --known-module make_sessions --known-module scrawl_vm \
-  --known-module inkwell_scrawl --known-module check_scrawl
+  --known-module nib --known-module make_sessions --known-module scrawl_vm \
+  --known-module nib_scrawl --known-module check_scrawl
 ```
 
 ## Fixed
@@ -15,7 +15,7 @@ code-cleaner analyze python rust/src scrawl ts/src ts/test scripts parity tests 
 |---|---|---|
 | RS-TAINT-PATH, `rust/src/main.rs` `/export` | `Journal::open` trusted the `id` inside a session file. `/export` and autosave build file names from that id, so a crafted file with `"id": "../../x"` could write outside the journal folders. Python had the same gap. TypeScript already checked. | Python `Journal.open` and Rust `Journal::open` now reject any id that isn't `[0-9a-z-]`. A test in each of the three languages covers it. |
 | (found by the new parity suite) | The TypeScript CLI called `process.exit` straight after writing. When stdout was a pipe, output over 64 KiB was cut off, so a long `replay` printed broken JSON. | The CLI exits only after stdout drains. |
-| mypy on `parity/bench_window.py` | One strict-mode type error in the benchmark script. | Fixed. mypy --strict now covers `python/inkwell`, `scrawl`, `parity` and `scripts`, and is clean. |
+| mypy on `parity/bench_window.py` | One strict-mode type error in the benchmark script. | Fixed. mypy --strict now covers `python/nib`, `scrawl`, `parity` and `scripts`, and is clean. |
 
 ## Before and after
 
@@ -30,7 +30,7 @@ code-cleaner analyze python rust/src scrawl ts/src ts/test scripts parity tests 
 
 - **RS-TAINT-PATH (3, suppressed inline).**
   - `library.rs` and `storage.rs` read a path that you give on your own command line (`--library`, or `open some.json`). That is the feature.
-  - `main.rs` `/export` writes `inkwell-<id>.md`, and the id is now checked as described above.
+  - `main.rs` `/export` writes `nib-<id>.md`, and the id is now checked as described above.
 - **SC-SHADOWED-BRANCH / SC-UNREACHABLE / SC-CONFLICT-VERDICT (103, SCRAWL).** These come from how the
   programs are written, not from bugs.
   - SCRAWL compares numbers with countdown loops and reads inputs with compare-and-swap lines. The
@@ -42,7 +42,7 @@ code-cleaner analyze python rust/src scrawl ts/src ts/test scripts parity tests 
   Each is a flat `if/match` over commands that mirrors the other languages line for line. Splitting them would make
   cross-language review harder without removing any branches.
 - **taint-command-injection (7 high).** These are in tests and in `check_scrawl.py`. They start this project's own binaries
-  (`node`, `inkwell-rs`, Chrome) from paths in the test environment, with argument lists and never a shell.
+  (`node`, `nib-rs`, Chrome) from paths in the test environment, with argument lists and never a shell.
 - **syntax/unbalanced-braces (1, `ts/test/browser.test.ts`).** False positive: `tsc --strict` compiles the file and
   its tests pass. The flag comes from braces inside a string of page script that the test sends to Chrome.
 - **PY-UNCHECKED-RETURN (1).** `os.replace` returns `None`; failures raise.

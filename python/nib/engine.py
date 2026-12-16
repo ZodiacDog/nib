@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
-"""The deterministic Inkwell engine: analyzer -> cadence -> policy -> library -> journal state.
+# Nib · contributor: Korg (AI assistant)
+"""The deterministic Nib engine: analyzer -> cadence -> policy -> library -> journal state.
 
 No wall clock and no randomness enter a decision: the only inputs are the session seed, the
 user's text, the mode, and (when the user opted in) four aggregate cadence numbers per turn.

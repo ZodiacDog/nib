@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
-// The deterministic Inkwell engine: analyzer -> cadence -> policy -> library -> journal state (SPEC 2-7).
+// Nib · contributor: Korg (AI assistant)
+// The deterministic Nib engine: analyzer -> cadence -> policy -> library -> journal state (SPEC 2-7).
 // No wall clock and no randomness enter a decision. Resume = replaying the saved events.
 
 import * as P from "./policy.ts";

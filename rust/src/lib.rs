@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
-//! Inkwell: a local, offline journal that asks back. Zero dependencies, zero network calls.
+// Nib · contributor: Korg (AI assistant)
+//! Nib: a local, offline journal that asks back. Zero dependencies, zero network calls.
 
 pub mod app;
 pub mod engine;

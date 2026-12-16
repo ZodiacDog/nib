@@ -1,4 +1,4 @@
-/* Inkwell web journal (shared by the Python, Rust and TypeScript builds).
+/* Nib web journal (shared by the Python, Rust and TypeScript builds).
  * Michael L. McKnight (ML), ML Innovations Research Lab - contributor: Korg (AI assistant) - MIT
  *
  * Opt-in cadence sensing: when the user turns it on, this page counts key timing in memory
@@ -12,7 +12,7 @@
 
   function serverBackend() {
     function call(path, body) {
-      var opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Inkwell": "1" }, body: JSON.stringify(body) };
+      var opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Nib": "1" }, body: JSON.stringify(body) };
       return fetch(path, opts).then(function (r) {
         return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ("HTTP " + r.status)); return j; });
       });
@@ -71,7 +71,7 @@
 
     function setStatus(text) { status.textContent = text; }
     function badgeText(b) {
-      return "What Inkwell noticed: " + Math.floor(b.pause_before_start_ms / 1000) + "s before you started, " + b.typing_wpm +
+      return "What Nib noticed: " + Math.floor(b.pause_before_start_ms / 1000) + "s before you started, " + b.typing_wpm +
         " wpm, " + b.edit_ratio_pct + "% corrections, " + b.burst_pause_count + " long pauses, length " + b.length_vs_usual_pct +
         "% of usual (" + b.state.toLowerCase() + ")";
     }
@@ -115,7 +115,7 @@
         state.session.entries.push({ kind: "turn", text: text, reply: r.reply, badge: r.badge });
         setStatus(state.settings.auto_save_journal ? "Autosaved" : "Not saved yet - Save or Ctrl+S");
         window.scrollTo(0, document.body.scrollHeight);
-      }).catch(function (e) { setStatus("Could not reach Inkwell: " + e.message + ". Your text is still in the box."); })
+      }).catch(function (e) { setStatus("Could not reach Nib: " + e.message + ". Your text is still in the box."); })
         .then(function () { busy = false; meter.reset(); entry.focus(); });
     }
     function save() {
@@ -192,7 +192,7 @@
                 journal.appendChild(el("div", "modechange", "Now looking at " + windowLabel(w)));
                 state.session.entries.push({ kind: "window", window: w });
               }
-              setStatus("Inkwell now looks at " + windowLabel(w) + ". Your journal still keeps every word.");
+              setStatus("Nib now looks at " + windowLabel(w) + ". Your journal still keeps every word.");
             }).catch(function (e) { setStatus("Could not change that: " + e.message); });
           };
           wlab.appendChild(document.createTextNode(state.window.label + " "));
@@ -257,12 +257,12 @@
         });
       } else {
         title.textContent = "Help";
-        [["Write", "Type whatever is on your mind and press Enter. Inkwell asks back using only your own words. It won't give advice or opinions."],
+        [["Write", "Type whatever is on your mind and press Enter. Nib asks back using only your own words. It won't give advice or opinions."],
          ["Save anytime", "Press Save or Ctrl+S. Saving never ends your session. With autosave on, every reply is saved too."],
          ["Modes", "Mirror reflects your words back. Feynman helps you test how well you can explain something. Flesh-Out helps an idea grow."],
          ["Map", "Shows what you kept coming back to, threads you left open, where you hedged, and questions you asked yourself."],
-         ["How far back", "In Settings, choose whether Inkwell looks at your last 300 words, your last 1,000 (the default), or this whole session. Your journal always keeps everything."],
-         ["Privacy", "Inkwell runs only on this computer. Typing-rhythm sensing and insights are off unless you turn them on."]
+         ["How far back", "In Settings, choose whether Nib looks at your last 300 words, your last 1,000 (the default), or this whole session. Your journal always keeps everything."],
+         ["Privacy", "Nib runs only on this computer. Typing-rhythm sensing and insights are off unless you turn them on."]
         ].forEach(function (p) { body.appendChild(el("h3", "", p[0])); body.appendChild(el("p", "", p[1])); });
       }
     }
@@ -270,5 +270,5 @@
     load().then(function () { entry.focus(); }).catch(function (e) { setStatus("Could not start: " + e.message); });
   }
 
-  window.InkwellUI = { start: start, serverBackend: serverBackend, Meter: Meter };
+  window.NibUI = { start: start, serverBackend: serverBackend, Meter: Meter };
 })();

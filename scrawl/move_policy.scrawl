@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════
-# Inkwell · move_policy.scrawl - the next conversational move (SPEC section 5) · SCRAWL (ROSETTA v1.4.0)
+# Nib · move_policy.scrawl - the next conversational move (SPEC section 5) · SCRAWL (ROSETTA v1.4.0)
 #
 # Inputs: R1 = mode (0 mirror, 1 feynman, 2 flesh_out)  R2 = cadence (0-4)
 #         R3 = word bucket (0: 0-3 words, 1: 4-11, 2: 12-39, 3: 40+)
@@ -19,7 +19,7 @@
 # so 'if R0: goto L else: goto L' is an unconditional jump. R9 takes
 # the compare-and-swap results; R100 and up are scratch registers.
 # scrawl/check_scrawl.py runs this on the rosetta 1.4.0 VM and checks it
-# against python/inkwell/policy.py and rust/src/policy.rs.
+# against python/nib/policy.py and rust/src/policy.rs.
 #
 # Author: Michael L. McKnight (ML) · ML Innovations Research Lab
 # Contributor: Korg (AI assistant) · MIT License

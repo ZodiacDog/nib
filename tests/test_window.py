@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """The adjustable context window: 300 words, 1,000 words (default) or Open."""
 
 from __future__ import annotations
@@ -10,11 +10,11 @@ import random
 from pathlib import Path
 
 import pytest
-from inkwell import policy as P
-from inkwell import report, storage
-from inkwell.app import Journal
-from inkwell.engine import ContextView, Session
-from inkwell.library import Library
+from nib import policy as P
+from nib import report, storage
+from nib.app import Journal
+from nib.engine import ContextView, Session
+from nib.library import Library
 
 ROOT = Path(__file__).resolve().parents[1]
 WORDS = ["barn", "fence", "orchard", "winter", "research", "daughters", "engine", "music", "harvest", "lab"]
@@ -89,7 +89,7 @@ def test_open_weights_recent_text_and_resurfaces_only_when_touched(lib: Library)
 
 
 def test_open_never_reaches_past_sessions(lib: Library, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("INKWELL_HOME", str(tmp_path))
+    monkeypatch.setenv("NIB_HOME", str(tmp_path))
     storage.save_window("open")
     j = Journal(lib)
     j.turn("The orchard is the thing I keep returning to, the orchard.")
@@ -102,7 +102,7 @@ def test_open_never_reaches_past_sessions(lib: Library, tmp_path: Path, monkeypa
 
 
 def test_window_change_is_saved_replayed_and_persisted(lib: Library, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("INKWELL_HOME", str(tmp_path))
+    monkeypatch.setenv("NIB_HOME", str(tmp_path))
     j = Journal(lib)
     assert j.session.window == "1000"
     for i in range(30):
@@ -134,14 +134,14 @@ def test_cli_window_command_and_setting(monkeypatch: pytest.MonkeyPatch, capsys:
                                         tmp_path: Path) -> None:
     import builtins
 
-    from inkwell import cli
+    from nib import cli
     monkeypatch.chdir(tmp_path)
     lines = iter(["A first line about the creek.", "/window", "/window 300", "/settings", "/quit"])
     monkeypatch.setattr(builtins, "input", lambda prompt="": next(lines))
     assert cli.main(["new"]) == 0
     out = capsys.readouterr().out
     assert "Usage: /window 300|1000|open" in out
-    assert "Inkwell now looks at 300 words." in out
+    assert "Nib now looks at 300 words." in out
     assert "[ 300] context_window" in out
     assert cli.main(["settings", "context_window", "open"]) == 0
     assert "[open] context_window" in capsys.readouterr().out
@@ -149,7 +149,7 @@ def test_cli_window_command_and_setting(monkeypatch: pytest.MonkeyPatch, capsys:
 
 
 def test_web_window_route(lib: Library) -> None:
-    from inkwell.web import Api
+    from nib.web import Api
     api = Api(Journal(lib))
     api.post("/api/turn", {"text": "The creek floods every spring."})
     assert api.post("/api/window", {"window": "open"}) == {"window": "open"}

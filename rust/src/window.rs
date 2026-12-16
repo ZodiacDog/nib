@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 //! The adjustable context window (docs/SPEC.md section 2a): what the engine looks at.
 //! 300 or 1,000 words, or Open (the whole current session, with the last 1,000 words weighted double).
 //! Incremental: each turn is added once and evicted once. The saved journal is never touched.

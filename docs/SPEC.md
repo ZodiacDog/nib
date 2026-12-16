@@ -1,4 +1,4 @@
-# Inkwell engine specification (v1.0)
+# Nib engine specification (v1.0)
 
 This is the contract every build follows (Python, Rust, TypeScript, and the SCRAWL decision programs).
 The parity suite (`scripts/parity.py`) checks that all of them make the same decision and write the
@@ -141,7 +141,7 @@ candidate is LIGHT_CONTINUATION and so was the last move) it is LIGHT_CONTINUATI
   family: uses, followed (has a next turn), averages of the next turn's words and new concepts, stall
   rate (next turn <= 3 words) and flow rate, all with floor division.
 
-## 8. Session file (`inkwell-session/1`)
+## 8. Session file (`nib-session/1`)
 
 `{format, app, id, seed, start_mode, mode, created, updated, status: "open"|"closed", opener, events}`.
 Events are `{"type": "turn", "mode", "text", "signals"?, "reply", "family", "template", "cadence"}` and

@@ -1,12 +1,12 @@
 <!doctype html>
-<!-- Built by ts/scripts/build-web.mjs - do not edit by hand. Inkwell · Michael L. McKnight (ML), ML Innovations Research Lab · contributor: Korg (AI assistant) · MIT -->
+<!-- Built by ts/scripts/build-web.mjs - do not edit by hand. Nib · Michael L. McKnight (ML), ML Innovations Research Lab · contributor: Korg (AI assistant) · MIT -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Inkwell</title>
+<title>Nib</title>
 <style>
-/* Inkwell: a plain, quiet journal page. No avatar, no persona, no external fonts or requests. */
+/* Nib: a plain, quiet journal page. No avatar, no persona, no external fonts or requests. */
 :root { --ink:#1f2328; --muted:#5b6470; --paper:#fbfaf7; --line:#e3e0d8; --accent:#2f5d8a; }
 @media (prefers-color-scheme: dark) { :root { --ink:#e6e3dc; --muted:#a39f97; --paper:#1b1c1e; --line:#34363a; --accent:#8db4dd; } }
 * { box-sizing: border-box; }
@@ -43,10 +43,10 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
 </head>
 <body>
 <header>
-  <div class="brand"><h1>Inkwell</h1><span class="tag">a journal that asks back</span></div>
+  <div class="brand"><h1>Nib</h1><span class="tag">a journal that asks back</span></div>
   <nav>
     <label class="sr" for="mode">Listening mode</label>
-    <select id="mode" title="How Inkwell listens">
+    <select id="mode" title="How Nib listens">
       <option value="mirror">Mirror</option>
       <option value="feynman">Feynman</option>
       <option value="flesh_out">Flesh-Out</option>
@@ -70,7 +70,7 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
   <div id="panelBody"></div>
 </aside>
 <script>
-/* Inkwell web journal (shared by the Python, Rust and TypeScript builds).
+/* Nib web journal (shared by the Python, Rust and TypeScript builds).
  * Michael L. McKnight (ML), ML Innovations Research Lab - contributor: Korg (AI assistant) - MIT
  *
  * Opt-in cadence sensing: when the user turns it on, this page counts key timing in memory
@@ -84,7 +84,7 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
 
   function serverBackend() {
     function call(path, body) {
-      var opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Inkwell": "1" }, body: JSON.stringify(body) };
+      var opts = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json", "X-Nib": "1" }, body: JSON.stringify(body) };
       return fetch(path, opts).then(function (r) {
         return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ("HTTP " + r.status)); return j; });
       });
@@ -143,7 +143,7 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
 
     function setStatus(text) { status.textContent = text; }
     function badgeText(b) {
-      return "What Inkwell noticed: " + Math.floor(b.pause_before_start_ms / 1000) + "s before you started, " + b.typing_wpm +
+      return "What Nib noticed: " + Math.floor(b.pause_before_start_ms / 1000) + "s before you started, " + b.typing_wpm +
         " wpm, " + b.edit_ratio_pct + "% corrections, " + b.burst_pause_count + " long pauses, length " + b.length_vs_usual_pct +
         "% of usual (" + b.state.toLowerCase() + ")";
     }
@@ -187,7 +187,7 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
         state.session.entries.push({ kind: "turn", text: text, reply: r.reply, badge: r.badge });
         setStatus(state.settings.auto_save_journal ? "Autosaved" : "Not saved yet - Save or Ctrl+S");
         window.scrollTo(0, document.body.scrollHeight);
-      }).catch(function (e) { setStatus("Could not reach Inkwell: " + e.message + ". Your text is still in the box."); })
+      }).catch(function (e) { setStatus("Could not reach Nib: " + e.message + ". Your text is still in the box."); })
         .then(function () { busy = false; meter.reset(); entry.focus(); });
     }
     function save() {
@@ -264,7 +264,7 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
                 journal.appendChild(el("div", "modechange", "Now looking at " + windowLabel(w)));
                 state.session.entries.push({ kind: "window", window: w });
               }
-              setStatus("Inkwell now looks at " + windowLabel(w) + ". Your journal still keeps every word.");
+              setStatus("Nib now looks at " + windowLabel(w) + ". Your journal still keeps every word.");
             }).catch(function (e) { setStatus("Could not change that: " + e.message); });
           };
           wlab.appendChild(document.createTextNode(state.window.label + " "));
@@ -329,12 +329,12 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
         });
       } else {
         title.textContent = "Help";
-        [["Write", "Type whatever is on your mind and press Enter. Inkwell asks back using only your own words. It won't give advice or opinions."],
+        [["Write", "Type whatever is on your mind and press Enter. Nib asks back using only your own words. It won't give advice or opinions."],
          ["Save anytime", "Press Save or Ctrl+S. Saving never ends your session. With autosave on, every reply is saved too."],
          ["Modes", "Mirror reflects your words back. Feynman helps you test how well you can explain something. Flesh-Out helps an idea grow."],
          ["Map", "Shows what you kept coming back to, threads you left open, where you hedged, and questions you asked yourself."],
-         ["How far back", "In Settings, choose whether Inkwell looks at your last 300 words, your last 1,000 (the default), or this whole session. Your journal always keeps everything."],
-         ["Privacy", "Inkwell runs only on this computer. Typing-rhythm sensing and insights are off unless you turn them on."]
+         ["How far back", "In Settings, choose whether Nib looks at your last 300 words, your last 1,000 (the default), or this whole session. Your journal always keeps everything."],
+         ["Privacy", "Nib runs only on this computer. Typing-rhythm sensing and insights are off unless you turn them on."]
         ].forEach(function (p) { body.appendChild(el("h3", "", p[0])); body.appendChild(el("p", "", p[1])); });
       }
     }
@@ -342,12 +342,12 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
     load().then(function () { entry.focus(); }).catch(function (e) { setStatus("Could not start: " + e.message); });
   }
 
-  window.InkwellUI = { start: start, serverBackend: serverBackend, Meter: Meter };
+  window.NibUI = { start: start, serverBackend: serverBackend, Meter: Meter };
 })();
 </script>
 <script>
 "use strict";
-var InkwellBrowser = (() => {
+var NibBrowser = (() => {
   var __defProp = Object.defineProperty;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
   var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -373,15 +373,16 @@ var InkwellBrowser = (() => {
   __export(main_exports, {
     LocalStore: () => LocalStore,
     makeBackend: () => makeBackend,
+    migrateLegacyStorage: () => migrateLegacyStorage,
     pickStorage: () => pickStorage,
     start: () => start
   });
 
   // ../library/prompts.json
   var prompts_default = {
-    format: "inkwell-library/1",
+    format: "nib-library/1",
     version: "1.0.0",
-    note: "Shared by the Python, Rust, SCRAWL-host and TypeScript builds of Inkwell. Edit freely; keep the slot names {concept} {reflected} {question} {thread} {hedge} {absolute} {tension} {cause}. Templates with {question} are used only, and always, for a REFLECT_PHRASE reply to an entry that asks a question.",
+    note: "Shared by the Python, Rust, SCRAWL-host and TypeScript builds of Nib. Edit freely; keep the slot names {concept} {reflected} {question} {thread} {hedge} {absolute} {tension} {cause}. Templates with {question} are used only, and always, for a REFLECT_PHRASE reply to an entry that asks a question.",
     families: [
       {
         id: 0,
@@ -1451,8 +1452,8 @@ var InkwellBrowser = (() => {
   var WINDOWS = ["300", "1000", "open"];
   var DEFAULT_WINDOW = "1000";
   var RECENT_WORDS = 1e3;
-  var WINDOW_LABEL = "How far back Inkwell looks";
-  var WINDOW_HELP = "Inkwell follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, or everything in this session when set to Open; your saved journal always keeps every word.";
+  var WINDOW_LABEL = "How far back Nib looks";
+  var WINDOW_HELP = "Nib follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, or everything in this session when set to Open; your saved journal always keeps every word.";
   var WINDOW_CHOICES = { "300": "Last 300 words", "1000": "Last 1,000 words (default)", open: "Open: this whole session" };
   function isWindow(w) {
     return typeof w === "string" && WINDOWS.includes(w);
@@ -1789,7 +1790,7 @@ var InkwellBrowser = (() => {
   var SLOTS = ["concept", "reflected", "question", "thread", "hedge", "absolute", "tension", "cause"];
   var MODE_NAMES = { mirror: "Mirror", feynman: "Feynman", flesh_out: "Flesh-Out" };
   function libraryFromData(data) {
-    if (!data || data.format !== "inkwell-library/1") throw new Error("not an inkwell-library/1 file");
+    if (!data || data.format !== "nib-library/1" && data.format !== "inkwell-library/1") throw new Error("not a nib-library/1 file");
     const families = data.families.map((f, pos) => {
       if (f.id !== pos) throw new Error(`family ids must be 0..11 in order (bad id at ${pos})`);
       if (!f.templates || f.templates.length === 0) throw new Error(`family ${f.key} has no templates`);
@@ -1925,7 +1926,7 @@ var InkwellBrowser = (() => {
     return [CSV_COLUMNS.join(","), ...fams.map((f) => CSV_COLUMNS.map((c) => String(f[c])).join(","))].join("\n") + "\n";
   }
   function markdown(s, sessionId, created) {
-    const out = [`# Inkwell journal - ${sessionId}`, "", `Started: ${created}`, "", `> **Inkwell:** ${s.opener}`, ""];
+    const out = [`# Nib journal - ${sessionId}`, "", `Started: ${created}`, "", `> **Nib:** ${s.opener}`, ""];
     let ti = 0;
     for (const e of s.events) {
       if (e.type === "mode") {
@@ -1937,7 +1938,7 @@ var InkwellBrowser = (() => {
         continue;
       }
       const turn = s.turns[ti++];
-      out.push(`**You:** ${turn.text}`, "", `> **Inkwell:** ${turn.reply}`, "");
+      out.push(`**You:** ${turn.text}`, "", `> **Nib:** ${turn.reply}`, "");
     }
     const m = reflectionMap(s);
     out.push("---", "", "## Reflection Map", "", "Drawn only from what you wrote.", "");
@@ -1956,16 +1957,18 @@ var InkwellBrowser = (() => {
   }
 
   // src/journal.ts
+  var isSessionFormat = (f) => f === "nib-session/1" || f === "inkwell-session/1";
+  var isAnalyticsFormat = (f) => f === "nib-analytics/1" || f === "inkwell-analytics/1";
   var DEFAULT_SETTINGS = { cadence_sensing: false, show_cadence_badge: false, analytics_mode: false, auto_save_journal: true };
   var SETTING_HELP = {
-    cadence_sensing: "Lets Inkwell notice how you type (pauses, speed, corrections) as four summary numbers per entry, to time its questions; your keystrokes are never saved.",
-    show_cadence_badge: "Shows you the exact numbers Inkwell noticed after each entry.",
+    cadence_sensing: "Lets Nib notice how you type (pauses, speed, corrections) as four summary numbers per entry, to time its questions; your keystrokes are never saved.",
+    show_cadence_badge: "Shows you the exact numbers Nib noticed after each entry.",
     analytics_mode: "Keeps a private summary of your sessions on this computer so you can see patterns over time.",
     auto_save_journal: "Saves your journal after every reply, so nothing is lost if the window closes."
   };
   var SETTING_LABELS = {
     cadence_sensing: "Notice my typing rhythm",
-    show_cadence_badge: "Show me what Inkwell noticed",
+    show_cadence_badge: "Show me what Nib noticed",
     analytics_mode: "Keep session insights",
     auto_save_journal: "Autosave after every reply"
   };
@@ -2005,8 +2008,8 @@ var InkwellBrowser = (() => {
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-` + Array.from(rnd, (x) => x.toString(16).padStart(2, "0")).join("");
   }
   function parseSessionFile(data) {
-    if (!data || typeof data !== "object" || data.format !== "inkwell-session/1") {
-      throw new TypeError("not an Inkwell session file");
+    if (!data || typeof data !== "object" || !isSessionFormat(data.format)) {
+      throw new TypeError("not a Nib session file");
     }
     return data;
   }
@@ -2017,7 +2020,7 @@ var InkwellBrowser = (() => {
     } catch {
       return null;
     }
-    if (!data || typeof data !== "object" || data.format !== "inkwell-session/1") return null;
+    if (!data || typeof data !== "object" || !isSessionFormat(data.format)) return null;
     const d = data;
     const turns = (Array.isArray(d.events) ? d.events : []).filter((e) => e && e.type === "turn");
     return {
@@ -2099,7 +2102,7 @@ var InkwellBrowser = (() => {
       if (this.settings.auto_save_journal && this.session.events.length) this.writeSession();
       return opener;
     }
-    /** Change how far back Inkwell looks, for this session and for new ones. The journal keeps everything. */
+    /** Change how far back Nib looks, for this session and for new ones. The journal keeps everything. */
     setWindow(window2) {
       this.session.setWindow(window2);
       this.window = this.session.window;
@@ -2113,7 +2116,7 @@ var InkwellBrowser = (() => {
     }
     toFile() {
       return {
-        format: "inkwell-session/1",
+        format: "nib-session/1",
         app: this.app,
         id: this.id,
         seed: this.session.seed,
@@ -2183,11 +2186,11 @@ var InkwellBrowser = (() => {
       };
     }
     exportFile(fmt) {
-      if (fmt === "md") return { name: `inkwell-${this.id}.md`, mime: "text/markdown", text: this.markdown() };
-      if (fmt === "json") return { name: `inkwell-${this.id}.json`, mime: "application/json", text: JSON.stringify(this.toFile(), null, 2) + "\n" };
+      if (fmt === "md") return { name: `nib-${this.id}.md`, mime: "text/markdown", text: this.markdown() };
+      if (fmt === "json") return { name: `nib-${this.id}.json`, mime: "application/json", text: JSON.stringify(this.toFile(), null, 2) + "\n" };
       if (fmt === "csv") {
         if (!this.settings.analytics_mode) throw new Error("Session insights are off. Turn them on in Settings.");
-        return { name: `inkwell-${this.id}-insights.csv`, mime: "text/csv", text: familiesCsv(analytics(this.session).families) };
+        return { name: `nib-${this.id}-insights.csv`, mime: "text/csv", text: familiesCsv(analytics(this.session).families) };
       }
       throw new RangeError("format must be md, json or csv");
     }
@@ -2272,7 +2275,8 @@ var InkwellBrowser = (() => {
   };
 
   // src/browser/main.ts
-  var PREFIX = "inkwell:";
+  var PREFIX = "nib:";
+  var LEGACY_PREFIX = "inkwell:";
   var MemoryStorage = class {
     constructor() {
       __publicField(this, "m", /* @__PURE__ */ new Map());
@@ -2293,12 +2297,31 @@ var InkwellBrowser = (() => {
       this.m.delete(k);
     }
   };
+  function migrateLegacyStorage(kv) {
+    const old = LEGACY_PREFIX;
+    const keys = [];
+    for (let i = 0; i < kv.length; i++) {
+      const k = kv.key(i);
+      if (k !== null && k.startsWith(old)) keys.push(k);
+    }
+    let copied = 0;
+    for (const k of keys) {
+      const target = PREFIX + k.slice(old.length);
+      const v = kv.getItem(k);
+      if (v !== null && kv.getItem(target) === null) {
+        kv.setItem(target, v);
+        copied++;
+      }
+    }
+    return copied;
+  }
   function pickStorage() {
     try {
       const ls = globalThis.localStorage;
       const probe = PREFIX + "probe";
       ls.setItem(probe, "1");
       ls.removeItem(probe);
+      migrateLegacyStorage(ls);
       return { kv: ls, persistent: true };
     } catch {
       return { kv: new MemoryStorage(), persistent: false };
@@ -2359,10 +2382,10 @@ var InkwellBrowser = (() => {
     loadAnalytics() {
       try {
         const d = JSON.parse(this.kv.getItem(PREFIX + "analytics") ?? "");
-        if (d && d.format === "inkwell-analytics/1" && d.sessions) return d;
+        if (d && isAnalyticsFormat(d.format) && d.sessions) return d;
       } catch {
       }
-      return { format: "inkwell-analytics/1", sessions: {} };
+      return { format: "nib-analytics/1", sessions: {} };
     }
     saveAnalytics(store) {
       this.put("analytics", JSON.stringify(store));
@@ -2371,7 +2394,7 @@ var InkwellBrowser = (() => {
   function makeBackend(kv, persistent) {
     const lib = libraryFromData(prompts_default);
     const store = new LocalStore(kv);
-    const journal = new Journal(lib, store, "inkwell-ts-browser");
+    const journal = new Journal(lib, store, "nib-ts-browser");
     const api = new Api(journal);
     const wrap = (fn) => {
       try {
@@ -2424,6 +2447,6 @@ var InkwellBrowser = (() => {
   return __toCommonJS(main_exports);
 })();
 </script>
-<script>InkwellUI.start(InkwellBrowser.start());</script>
+<script>NibUI.start(NibBrowser.start());</script>
 </body>
 </html>

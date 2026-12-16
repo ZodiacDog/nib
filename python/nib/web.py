@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """The local web journal: a stdlib HTTP server bound to 127.0.0.1 only.
 
-No external requests, fonts or CDNs. POSTs must carry the X-Inkwell header and a localhost Host,
+No external requests, fonts or CDNs. POSTs must carry the X-Nib header and a localhost Host,
 so other web pages open in the same browser cannot drive the journal.
 """
 
@@ -31,7 +31,7 @@ def web_dir() -> Path:
     for cand in (here / "web", here.parent.parent / "web"):
         if (cand / "index.html").is_file():
             return cand
-    raise FileNotFoundError("Inkwell web files (web/index.html) not found")
+    raise FileNotFoundError("Nib web files (web/index.html) not found")
 
 
 class Api:
@@ -56,16 +56,16 @@ class Api:
             if path == "/api/export":
                 fmt = (query.get("format") or ["md"])[0]
                 if fmt == "md":
-                    return {"name": f"inkwell-{self.j.id}.md", "mime": "text/markdown",
+                    return {"name": f"nib-{self.j.id}.md", "mime": "text/markdown",
                             "text": report.markdown(self.j.session, self.j.id, self.j.created) + "\n"}
                 if fmt == "json":
-                    return {"name": f"inkwell-{self.j.id}.json", "mime": "application/json",
+                    return {"name": f"nib-{self.j.id}.json", "mime": "application/json",
                             "text": json.dumps(self.j.to_dict(), indent=2, ensure_ascii=False) + "\n"}
                 if fmt == "csv":
                     if not self.j.settings.get("analytics_mode"):
                         raise PermissionError("Session insights are off. Turn them on in Settings.")
                     fams = report.analytics(self.j.session)["families"]
-                    return {"name": f"inkwell-{self.j.id}-insights.csv", "mime": "text/csv",
+                    return {"name": f"nib-{self.j.id}-insights.csv", "mime": "text/csv",
                             "text": report.families_csv(fams)}
                 raise ValueError("format must be md, json or csv")
         raise LookupError(path)
@@ -108,7 +108,7 @@ def make_handler(api: Api, port: int, root: Path) -> type[BaseHTTPRequestHandler
     allowed_hosts = {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     class Handler(BaseHTTPRequestHandler):
-        server_version = "Inkwell"
+        server_version = "Nib"
 
         def log_message(self, format: str, *args: Any) -> None:  # keep the terminal quiet
             return
@@ -143,7 +143,7 @@ def make_handler(api: Api, port: int, root: Path) -> type[BaseHTTPRequestHandler
 
         def do_GET(self) -> None:  # noqa: N802
             if not self._host_ok():
-                self._json(403, {"error": "Inkwell only answers on localhost"})
+                self._json(403, {"error": "Nib only answers on localhost"})
                 return
             url = urlparse(self.path)
             if url.path in ("/", "/index.html"):
@@ -157,7 +157,7 @@ def make_handler(api: Api, port: int, root: Path) -> type[BaseHTTPRequestHandler
                 self._json(404, {"error": "not found"})
 
         def do_POST(self) -> None:  # noqa: N802
-            if not self._host_ok() or self.headers.get("X-Inkwell") != "1":
+            if not self._host_ok() or self.headers.get("X-Nib") != "1":
                 self._json(403, {"error": "forbidden"})
                 return
             length = int(self.headers.get("Content-Length") or 0)
@@ -190,7 +190,7 @@ def make_server(lib: Library, port: int, journal: Journal | None = None) -> tupl
 def serve(lib: Library, port: int, open_browser: bool = True) -> int:
     server, api = make_server(lib, port)
     url = f"http://127.0.0.1:{port}/"
-    print(f"Inkwell is open at {url}  (only on this computer). Press Ctrl+C to stop.")
+    print(f"Nib is open at {url}  (only on this computer). Press Ctrl+C to stop.")
     if open_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
@@ -201,5 +201,5 @@ def serve(lib: Library, port: int, open_browser: bool = True) -> int:
         server.server_close()
         if api.j.session.events:
             api.j.close(save=bool(api.j.settings.get("auto_save_journal")) or api.j.unsaved())
-        print("\nInkwell stopped. Your journal is saved.")
+        print("\nNib stopped. Your journal is saved.")
     return 0

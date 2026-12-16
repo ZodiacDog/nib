@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 from __future__ import annotations
 
 import itertools
 import random
 
-from inkwell import policy as P
+from nib import policy as P
 
 
 def test_cadence_rules() -> None:

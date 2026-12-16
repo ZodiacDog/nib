@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 //! Stage 5: Reflection Map, analytics and exports (docs/SPEC.md section 7).
 
 use crate::engine::Session;
@@ -293,11 +293,11 @@ pub fn families_csv(fams: &[Json]) -> String {
 
 pub fn markdown(s: &Session, id: &str, created: &str) -> String {
     let mut out = vec![
-        format!("# Inkwell journal - {id}"),
+        format!("# Nib journal - {id}"),
         String::new(),
         format!("Started: {created}"),
         String::new(),
-        format!("> **Inkwell:** {}", s.opener),
+        format!("> **Nib:** {}", s.opener),
         String::new(),
     ];
     let mut ti = 0;
@@ -323,7 +323,7 @@ pub fn markdown(s: &Session, id: &str, created: &str) -> String {
         out.extend([
             format!("**You:** {}", t.text),
             String::new(),
-            format!("> **Inkwell:** {}", t.reply),
+            format!("> **Nib:** {}", t.reply),
             String::new(),
         ]);
     }

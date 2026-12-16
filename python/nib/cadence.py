@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """Opt-in cadence measurement: turns key timing into four aggregate numbers, keeping nothing else.
 
 The meter sees only *when* a key was pressed and whether it was a correction. It never stores which

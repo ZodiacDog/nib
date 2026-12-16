@@ -1,4 +1,4 @@
-# Inkwell — Complete Design Blueprint (v1.0)
+# Nib — Complete Design Blueprint (v1.0)
 
 **Creator:** Michael L. McKnight (ML) / ML Innovations Research Lab  
 **Contributor:** Korg (AI Assistant)  
@@ -9,11 +9,11 @@
 
 ## 1. Vision & Core Principle
 
-**Inkwell** is a local, offline, zero-LLM, ELIZA-inspired **journal that asks back**.
+**Nib** is a local, offline, zero-LLM, ELIZA-inspired **journal that asks back**.
 
 Most modern AI chats immediately try to solve, summarize, lecture, or steer the user toward the model's own conclusions. Classic 1966 ELIZA did the opposite—reflecting the user's words without steering—but had zero memory across turns, fell into repetitive stock loops, and couldn't follow a real train of thought.
 
-**Inkwell** bridges that gap:
+**Nib** bridges that gap:
 - **Never steers, never lectures, never invents answers.** Every question and reflection is grounded strictly in what the user actually wrote.
 - **100% local, offline, deterministic, and zero-API-cost.** Runs anywhere with zero external AI calls and zero cloud telemetry.
 - **Attentive across turns and sessions.** Tracks concepts, claims, hedging vs. conviction language, contradictions, and dropped threads.
@@ -26,13 +26,13 @@ Most modern AI chats immediately try to solve, summarize, lecture, or steer the 
 
 Users choose their preferred interface at launch; both share the exact same engine, session format, settings, and analytics store:
 
-1. **Interactive CLI (`inkwell` / `inkwell-rs`):**
+1. **Interactive CLI (`nib` / `nib-rs`):**
    - Clean terminal journaling loop with slash commands (`/mode`, `/settings`, `/analytics`, `/map`, `/export`, `/save`, `/help`, `/quit`).
    - Optional raw-TTY cadence measurement (opt-in only) with graceful fallback to latency-only on pipes or unsupported terminals.
    - Scriptable / batch JSON-lines mode (`--json`) for automated testing and cross-language parity verification.
-2. **Local Web UI (`inkwell serve` / `inkwell-rs serve`):**
+2. **Local Web UI (`nib serve` / `nib-rs serve`):**
    - Served on `127.0.0.1` (localhost-only, zero external CDNs, zero external fonts, zero network requests).
-   - Clean distraction-free journal view, mode switcher, Settings drawer (with explicit opt-in toggles for Cadence Sensing and Analytics Mode), live optional "What Inkwell Sees" transparency badge, Reflection Map panel, and Analytics Dashboard view.
+   - Clean distraction-free journal view, mode switcher, Settings drawer (with explicit opt-in toggles for Cadence Sensing and Analytics Mode), live optional "What Nib Sees" transparency badge, Reflection Map panel, and Analytics Dashboard view.
 
 ---
 
@@ -143,14 +143,14 @@ The library is stored as a clean, inspectable, user-extensible data file (`libra
 
 ## 6. Privacy-First Opt-In Settings & Analytics Specification
 
-### Settings (stored locally in `~/.inkwell/config.json` or project-local path)
+### Settings (stored locally in `~/.nib/config.json` or project-local path)
 | Setting | Default | Behavior |
 |---|---|---|
 | `cadence_sensing` | **OFF** | When ON, computes 5 aggregate numeric signals per turn in memory (`pause_before_start_ms`, `typing_wpm`, `edit_ratio`, `burst_pause_count`, `length_delta`). Raw keystrokes are **never** stored, logged, or transmitted. |
-| `show_cadence_badge` | **OFF** | When ON (with `cadence_sensing`), displays a live transparency readout of the exact numbers Inkwell sees on each turn. |
+| `show_cadence_badge` | **OFF** | When ON (with `cadence_sensing`), displays a live transparency readout of the exact numbers Nib sees on each turn. |
 | `analytics_mode` | **OFF** | When ON, records per-turn and per-session aggregate metrics locally so users can inspect engagement quality and prompt effectiveness. |
 | `auto_save_journal` | **ON** | Saves session transcripts locally as Markdown + JSON. |
-| `context_window` | **1000** | How far back Inkwell looks: `300` words, `1000` words, or `open` (this whole session). Limits only what the engine looks at, never the saved journal. See Section 11. |
+| `context_window` | **1000** | How far back Nib looks: `300` words, `1000` words, or `open` (this whole session). Limits only what the engine looks at, never the saved journal. See Section 11. |
 
 ### Opt-In Analytics Metrics (What Users & ML Can Inspect)
 1. **User Engagement Quality (self-reflection):**
@@ -158,7 +158,7 @@ The library is stored as a clean, inspectable, user-extensible data file (`libra
    - Flow vs. Friction timeline across turns (when cadence sensing is ON)
    - Hedging-to-conviction ratio over the session (did the thought get clearer as they talked it out?)
    - Open threads vs. resolved threads
-2. **Prompt / Library Effectiveness (for tuning Inkwell):**
+2. **Prompt / Library Effectiveness (for tuning Nib):**
    - For each Move Family: average next-turn word count, average next-turn concept novelty, next-turn flow vs. friction rate, and stall rate (short or aborted replies).
    - Enables ML to see *objectively* which prompt families draw out rich thinking and which ones need rewriting!
 3. **Exports:** Clean JSON, Markdown report, and CSV export of aggregate analytics (no raw keystroke data ever exists to export).
@@ -169,14 +169,14 @@ The library is stored as a clean, inspectable, user-extensible data file (`libra
 
 Following ML's standing rules (real, functional code; no fantasy junk code; full Python + Rust + SCRAWL v1.4.0 parity; Code Cleaner audited):
 
-- **Python (`python/inkwell/`):**
-  - Pure Python 3.10+ stdlib-only core (zero third-party runtime dependencies), CLI (`inkwell`), local HTTP Web UI server (`http.server` on `127.0.0.1`), full test suite (`pytest`, coverage, `ruff`, `mypy --strict`).
+- **Python (`python/nib/`):**
+  - Pure Python 3.10+ stdlib-only core (zero third-party runtime dependencies), CLI (`nib`), local HTTP Web UI server (`http.server` on `127.0.0.1`), full test suite (`pytest`, coverage, `ruff`, `mypy --strict`).
 - **Rust (`rust/`):**
-  - Zero-dependency Rust crate (`lib` + `inkwell-rs` CLI + local HTTP Web UI server), passing `cargo test`, `cargo clippy --all-targets -- -D warnings`, and `cargo build --release`.
+  - Zero-dependency Rust crate (`lib` + `nib-rs` CLI + local HTTP Web UI server), passing `cargo test`, `cargo clippy --all-targets -- -D warnings`, and `cargo build --release`.
 - **SCRAWL v1.4.0 (`scrawl/`):**
   - Deterministic dialogue-move policy engine (`move_policy.scrawl`, `cadence_classifier.scrawl`, `fatigue_guard.scrawl`) compiled to `.syn` frames and verified via `rosetta` v1.4.0.
 - **TypeScript (`ts/`):** (added Dec 13, 2026; ML chose it for user ease)
-  - The same engine, a Node CLI and server, and a no-install browser page (`ts/standalone/inkwell.html`), checked with `tsc --strict` and `node --test`.
+  - The same engine, a Node CLI and server, and a no-install browser page (`ts/standalone/nib.html`), checked with `tsc --strict` and `node --test`.
 - **Cross-Language Parity (`scripts/parity.py`):**
   - Verifies 100% identical outputs across Python, Rust, and SCRAWL v1.4.0 on full multi-turn simulated conversations (all 3 listening modes + all 5 cadence states + anti-repetition + analytics calculations).
 - **Code Cleaner Audit:**
@@ -192,7 +192,7 @@ Following ML's standing rules (real, functional code; no fantasy junk code; full
 
 If weekly usage is reached mid-build, each phase ends on a clean, tested, committed checkpoint:
 - **Phase 1:** Core shared `library/prompts.json` (220+ curated templates), `BUILD_LOG.md`, and complete Python core engine + CLI + local Web UI + opt-in Cadence & Analytics + unit tests.
-- **Phase 2:** Zero-dependency Rust crate (`inkwell-rs` CLI + Web UI + full tests + clippy clean).
+- **Phase 2:** Zero-dependency Rust crate (`nib-rs` CLI + Web UI + full tests + clippy clean).
 - **Phase 3:** SCRAWL v1.4.0 policy programs + compiled `.syn` frames + 100% Python/Rust/SCRAWL parity test harness.
 - **Phase 4:** TypeScript engine, Node CLI and server, and a no-install browser page (added Dec 16, 2026; BUILD_LOG Entry 9).
 - **Phase 5:** Cross-language parity suite (`scripts/parity.py`, all four languages), Code Cleaner audit, honest README/docs, CI workflow, and final verification before ML reviews for GitHub publishing (BUILD_LOG Entry 11).
@@ -202,21 +202,21 @@ If weekly usage is reached mid-build, each phase ends on a clean, tested, commit
 ## 9. User-Friendliness & Save-Anytime Guarantees (ML sign-off, Dec 13, 2026)
 
 - **Save at any point:** `/save` in the CLI, a Save button and `Ctrl+S` in the Web UI. Saving never ends the session.
-- **Crash-safe autosave:** every turn is appended to a local draft file immediately (atomic write), so closing the window, losing power, or `Ctrl+C` never loses an entry. On next launch Inkwell offers to resume the unfinished session.
-- **Resume any past session:** `inkwell open <session>` / "Continue" in the Web UI picks up with its concept and thread memory intact.
+- **Crash-safe autosave:** every turn is appended to a local draft file immediately (atomic write), so closing the window, losing power, or `Ctrl+C` never loses an entry. On next launch Nib offers to resume the unfinished session.
+- **Resume any past session:** `nib open <session>` / "Continue" in the Web UI picks up with its concept and thread memory intact.
 - **Plain, friendly defaults:** zero setup to start journaling, no accounts, no jargon in prompts or menus, short in-app help, and every opt-in setting explained in one plain sentence beside its toggle.
-- **The Web UI stays a plain text journal page:** no avatar, face, character, or animated persona. Inkwell is a listener on the page, not a being on screen.
+- **The Web UI stays a plain text journal page:** no avatar, face, character, or animated persona. Nib is a listener on the page, not a being on screen.
 
 ## 10. Roadmap & Scope Boundaries
 
 - **v1 (now): text only.** Optimize the conversational library, thread tracking, opt-in cadence sensing, and opt-in analytics until they feel natural.
-- **v2 (later): audio.** Speak your thoughts and optionally hear Inkwell's questions, kept local and offline (local speech-to-text and text-to-speech), with spoken-pace and pause signals feeding the same opt-in cadence layer.
-- **Not planned: video or a visual persona.** A face or video presence turns reflection into conversation with another being and invites tangents about the system itself (ML's example: "wait, did your shirt just change?"). Inkwell's job is to keep attention on the user's own thoughts.
+- **v2 (later): audio.** Speak your thoughts and optionally hear Nib's questions, kept local and offline (local speech-to-text and text-to-speech), with spoken-pace and pause signals feeding the same opt-in cadence layer.
+- **Not planned: video or a visual persona.** A face or video presence turns reflection into conversation with another being and invites tangents about the system itself (ML's example: "wait, did your shirt just change?"). Nib's job is to keep attention on the user's own thoughts.
 
 
 ## 11. Adjustable Context Window (ML's idea, Dec 16, 2026)
 
-Users choose how much of their recent writing Inkwell looks at:
+Users choose how much of their recent writing Nib looks at:
 
 | Option | What the engine looks at |
 |---|---|
@@ -228,7 +228,7 @@ Users choose how much of their recent writing Inkwell looks at:
 - **Open means this session only.** It never reaches into past entries or other sessions. Recent text is weighted more heavily: a concept's score is its mentions in the session plus its mentions in the last 1,000 words. An older thread comes back only when the user's recent text touches it again. A thread already brought back can be brought back again after the user mentions it again.
 - **Counted the same everywhere.** A word is one token from the shared analyzer (`docs/SPEC.md` section 1), so Python, Rust, TypeScript and the SCRAWL edition count identically. An entry is in view when any of its words falls inside the last N words.
 - **No performance hit.** The view is indexed incrementally. Each entry is added once and evicted once, so a turn costs time in proportion to its own ideas. Changing the window rebuilds the view once.
-- **Setting with a plain explanation:** "Inkwell follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, or everything in this session when set to Open; your saved journal always keeps every word."
-  - Where to change it: the Settings drawer in the web UIs, `/window 300|1000|open` in every CLI, and `inkwell settings context_window …`.
+- **Setting with a plain explanation:** "Nib follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, or everything in this session when set to Open; your saved journal always keeps every word."
+  - Where to change it: the Settings drawer in the web UIs, `/window 300|1000|open` in every CLI, and `nib settings context_window …`.
   - Changing it mid-session is recorded in the session file, so resume replays it exactly.
 - **SCRAWL:** `thread_gate.scrawl` decides on the rosetta VM whether each concept may come back as a thread. Counting words needs text, so the SCRAWL edition's host keeps the window index.

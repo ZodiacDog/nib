@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
-// The Inkwell command line (Node 22.18+, no build step): an interactive journal, plus
+// Nib · contributor: Korg (AI assistant)
+// The Nib command line (Node 22.18+, no build step): an interactive journal, plus
 // new / open / list / serve / export / analytics / settings / library / replay - the same as the other builds.
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -24,19 +24,19 @@ export const REPO = join(HERE, "..", "..", "..");
 export const WEB_ROOT = join(REPO, "web");
 const BURST_PAUSE_MS = 2500;
 
-export const HELP = `Just write, and press Enter. Inkwell asks back. Commands:
+export const HELP = `Just write, and press Enter. Nib asks back. Commands:
   /save            save now (your session keeps going)
   /mode NAME       switch listening mode: mirror, feynman or flesh_out
   /map             your Reflection Map: what you kept coming back to
   /settings        see settings;  /set NAME on|off  to change one
-  /window 300|1000|open   how far back Inkwell looks (your journal keeps everything)
+  /window 300|1000|open   how far back Nib looks (your journal keeps everything)
   /analytics       session insights (when 'Keep session insights' is on)
   /export md|json  write this session to a file in the current folder
   /new             start a fresh session
   /help            this help;  /quit  save and leave`;
 
 export function loadLibrary(path?: string): Library {
-  const p = path || process.env.INKWELL_LIBRARY || join(REPO, "library", "prompts.json");
+  const p = path || process.env.NIB_LIBRARY || process.env.INKWELL_LIBRARY || join(REPO, "library", "prompts.json");
   return libraryFromData(JSON.parse(readFileSync(p, "utf8")));
 }
 
@@ -95,7 +95,7 @@ export function printAnalytics(j: Journal, out: Out): void {
   }
   const store = j.store.loadAnalytics();
   const n = Object.keys(store.sessions).length;
-  if (n) out("Saved insights cover " + n + " session(s); export with: inkwell-ts analytics --csv");
+  if (n) out("Saved insights cover " + n + " session(s); export with: nib-ts analytics --csv");
   out("");
 }
 
@@ -111,7 +111,7 @@ export function printSettings(j: Journal, out: Out): void {
 function badgeLine(j: Journal, turn: ReturnType<Journal["turn"]>): string | null {
   const b = j.badge(turn);
   if (!b) return null;
-  return "  (what Inkwell noticed: " + Math.floor(b.pause_before_start_ms / 1000) + "s before you started, " + b.typing_wpm + " wpm, " +
+  return "  (what Nib noticed: " + Math.floor(b.pause_before_start_ms / 1000) + "s before you started, " + b.typing_wpm + " wpm, " +
     b.edit_ratio_pct + "% corrections, " + b.burst_pause_count + " long pauses, length " + b.length_vs_usual_pct + "% of usual -> " +
     b.state.toLowerCase() + ")";
 }
@@ -145,7 +145,7 @@ export async function handleLine(j: Journal, text: string, signals: Record<strin
         return true;
       }
       const opener = j.setMode(mode);
-      out(MODE_NAMES[mode] + " mode.\nInkwell: " + opener + "\n");
+      out(MODE_NAMES[mode] + " mode.\nNib: " + opener + "\n");
     } else if (cmd === "/map") printMap(j, out);
     else if (cmd === "/settings") printSettings(j, out);
     else if (cmd === "/set") {
@@ -162,7 +162,7 @@ export async function handleLine(j: Journal, text: string, signals: Record<strin
         return true;
       }
       j.setWindow(w);
-      out("Inkwell now looks at " + windowLabel(j.session.window) + ". Your journal still keeps every word.\n");
+      out("Nib now looks at " + windowLabel(j.session.window) + ". Your journal still keeps every word.\n");
     } else if (cmd === "/analytics") printAnalytics(j, out);
     else if (cmd === "/export") {
       const fmt = args[0] === "json" ? "json" : "md";
@@ -171,14 +171,14 @@ export async function handleLine(j: Journal, text: string, signals: Record<strin
       out("Wrote " + f.name + "\n");
     } else if (cmd === "/new") {
       if (j.session.events.length) j.close(true);
-      out("Inkwell: " + j.newSession(j.session.mode) + "\n");
+      out("Nib: " + j.newSession(j.session.mode) + "\n");
     } else out("Unknown command. /help lists them.\n");
     return true;
   }
   const turn = j.turn(text, signals);
   const b = badgeLine(j, turn);
   if (b) out(b);
-  out("Inkwell: " + turn.reply + "\n");
+  out("Nib: " + turn.reply + "\n");
   return true;
 }
 
@@ -231,8 +231,8 @@ export async function interactive(j: Journal, opener: string, firstLine: string 
     });
   }
   const where = j.settings.auto_save_journal ? "autosaved after every reply" : "saved when you type /save";
-  out("Inkwell " + VERSION + " (TypeScript) - " + MODE_NAMES[j.session.mode] + " mode. Your entry is " + where + ". /help for commands.\n");
-  out("Inkwell: " + opener + "\n");
+  out("Nib " + VERSION + " (TypeScript) - " + MODE_NAMES[j.session.mode] + " mode. Your entry is " + where + ". /help for commands.\n");
+  out("Nib: " + opener + "\n");
   const lq = new LineQueue(rl);
   // Ctrl+C leaves the journal the same way /quit does (saving, or asking to save when autosave is off)
   let interrupted = false;
@@ -262,7 +262,7 @@ export async function interactive(j: Journal, opener: string, firstLine: string 
 }
 
 function usage(): string {
-  return `usage: inkwell-ts [--library PATH] [COMMAND]
+  return `usage: nib-ts [--library PATH] [COMMAND]
   (no command)            the interactive journal (offers to resume an unfinished session)
   new [--mode MODE]       start a fresh session (mirror, feynman, flesh_out)
   open SESSION            continue a saved session (id or path to .json)
@@ -285,7 +285,7 @@ export async function main(argv: string[]): Promise<number> {
     args.splice(li, 2);
   }
   if (args[0] === "--version") {
-    console.log("inkwell-ts " + VERSION);
+    console.log("nib-ts " + VERSION);
     return 0;
   }
   if (args[0] === "--help" || args[0] === "-h") {
@@ -333,7 +333,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (cmd === "export") {
     if (!args[1]) { console.error(usage()); return 2; }
-    const j = new Journal(lib, store, "inkwell-ts");
+    const j = new Journal(lib, store, "nib-ts");
     j.open(args[1]);
     const fmt = opt("--format") ?? "md";
     if (fmt !== "md" && fmt !== "json") { console.error("--format must be md or json"); return 2; }
@@ -354,11 +354,11 @@ export async function main(argv: string[]): Promise<number> {
   if (cmd === "settings") {
     const s = store.loadSettings();
     if (args[1] === "context_window") {
-      if (!isWindow(args[2])) { console.log("Usage: inkwell-ts settings context_window 300|1000|open"); return 2; }
+      if (!isWindow(args[2])) { console.log("Usage: nib-ts settings context_window 300|1000|open"); return 2; }
       store.saveWindow(args[2]);
     } else if (args[1]) {
       if (!isSettingKey(args[1]) || (args[2] !== "on" && args[2] !== "off")) {
-        console.log("Usage: inkwell-ts settings NAME on|off   or   inkwell-ts settings context_window 300|1000|open");
+        console.log("Usage: nib-ts settings NAME on|off   or   nib-ts settings context_window 300|1000|open");
         return 2;
       }
       s[args[1]] = args[2] === "on";
@@ -372,12 +372,12 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (cmd === "serve") {
     const port = Number(opt("--port") ?? 8765);
-    const j = new Journal(lib, store, "inkwell-ts");
+    const j = new Journal(lib, store, "nib-ts");
     const server = makeServer(new Api(j), WEB_ROOT);
     await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
     const addr = server.address();
     const url = "http://127.0.0.1:" + (addr && typeof addr === "object" ? addr.port : port) + "/";
-    console.log("Inkwell is open at " + url + "  (only on this computer). Press Ctrl+C to stop.");
+    console.log("Nib is open at " + url + "  (only on this computer). Press Ctrl+C to stop.");
     if (!args.includes("--no-browser")) {
       const { spawn } = await import("node:child_process");
       const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "explorer" : "xdg-open";
@@ -386,10 +386,10 @@ export async function main(argv: string[]): Promise<number> {
     await new Promise<void>((resolve) => process.once("SIGINT", () => resolve()));
     server.close();
     if (j.session.events.length) j.close(j.settings.auto_save_journal || j.unsaved());
-    console.log("\nInkwell stopped. Your journal is saved.");
+    console.log("\nNib stopped. Your journal is saved.");
     return 0;
   }
-  const j = new Journal(lib, store, "inkwell-ts");
+  const j = new Journal(lib, store, "nib-ts");
   let opener = j.session.opener;
   if (cmd === "open") {
     if (!args[1]) { console.error(usage()); return 2; }
@@ -435,7 +435,7 @@ export function sortKeys(v: unknown): unknown {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // exit only after stdout drains: a piped write over 64 KiB is asynchronous and process.exit would cut it
   main(process.argv.slice(2)).then((code) => process.stdout.write("", () => process.exit(code)), (err: Error) => {
-    console.error("inkwell-ts: " + err.message);
+    console.error("nib-ts: " + err.message);
     process.exit(1);
   });
 }

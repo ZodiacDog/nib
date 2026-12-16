@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 from __future__ import annotations
 
 import http.client
@@ -10,9 +10,9 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from inkwell.app import Journal
-from inkwell.library import Library
-from inkwell.web import Api, make_server
+from nib.app import Journal
+from nib.library import Library
+from nib.web import Api, make_server
 
 
 @pytest.fixture()
@@ -31,7 +31,7 @@ def req(port: int, method: str, path: str, body: Any = None, headers: dict[str, 
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
     h = {"Host": host or f"127.0.0.1:{port}"}
     if body is not None:
-        h.update({"Content-Type": "application/json", "X-Inkwell": "1"})
+        h.update({"Content-Type": "application/json", "X-Nib": "1"})
     h.update(headers or {})
     conn.request(method, path, body=json.dumps(body) if body is not None else None, headers=h)
     r = conn.getresponse()
@@ -43,7 +43,7 @@ def req(port: int, method: str, path: str, body: Any = None, headers: dict[str, 
 def test_pages_and_flow(server: tuple[int, Api]) -> None:
     port, api = server
     code, page = req(port, "GET", "/")
-    assert code == 200 and "Inkwell" in page and "avatar" not in page.lower()
+    assert code == 200 and "Nib" in page and "avatar" not in page.lower()
     assert req(port, "GET", "/ui.js")[0] == 200 and req(port, "GET", "/style.css")[0] == 200
     assert req(port, "GET", "/nope")[0] == 404
     code, st = req(port, "GET", "/api/state")
@@ -80,15 +80,15 @@ def test_guards(server: tuple[int, Api]) -> None:
     port, _ = server
     assert req(port, "GET", "/", host="evil.example")[0] == 403
     assert req(port, "POST", "/api/turn", {"text": "x"}, host="evil.example:80")[0] == 403
-    assert req(port, "POST", "/api/turn", {"text": "x"}, headers={"X-Inkwell": "0"})[0] == 403
+    assert req(port, "POST", "/api/turn", {"text": "x"}, headers={"X-Nib": "0"})[0] == 403
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-    conn.request("POST", "/api/turn", body="{bad", headers={"Host": f"127.0.0.1:{port}", "X-Inkwell": "1"})
+    conn.request("POST", "/api/turn", body="{bad", headers={"Host": f"127.0.0.1:{port}", "X-Nib": "1"})
     assert conn.getresponse().status == 400
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-    conn.request("POST", "/api/turn", body="[1]", headers={"Host": f"127.0.0.1:{port}", "X-Inkwell": "1"})
+    conn.request("POST", "/api/turn", body="[1]", headers={"Host": f"127.0.0.1:{port}", "X-Nib": "1"})
     assert conn.getresponse().status == 400
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
-    conn.request("POST", "/api/turn", body="", headers={"Host": f"127.0.0.1:{port}", "X-Inkwell": "1",
+    conn.request("POST", "/api/turn", body="", headers={"Host": f"127.0.0.1:{port}", "X-Nib": "1",
                                                         "Content-Length": "2000000"})
     assert conn.getresponse().status == 413
 

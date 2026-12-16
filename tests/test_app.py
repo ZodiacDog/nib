@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 from __future__ import annotations
 
 import json
@@ -8,15 +8,15 @@ import os
 from pathlib import Path
 
 import pytest
-from inkwell import storage
-from inkwell.app import Journal
-from inkwell.cadence import CadenceMeter, latency_only
-from inkwell.library import Library
+from nib import storage
+from nib.app import Journal
+from nib.cadence import CadenceMeter, latency_only
+from nib.library import Library
 
 SIG = {"pause_before_start_ms": 1000, "typing_wpm": 40, "edit_ratio_pct": 3, "burst_pause_count": 0}
 
 
-def test_defaults_are_private(lib: Library, inkwell_home: Path) -> None:
+def test_defaults_are_private(lib: Library, nib_home: Path) -> None:
     j = Journal(lib)
     assert j.settings == {"cadence_sensing": False, "show_cadence_badge": False,
                           "analytics_mode": False, "auto_save_journal": True}
@@ -24,7 +24,7 @@ def test_defaults_are_private(lib: Library, inkwell_home: Path) -> None:
     assert turn.signals is None, "cadence is off: signals must be dropped"
     data = json.loads(storage.session_path(j.id).read_text(encoding="utf-8"))
     assert "signals" not in data["events"][0]
-    assert not (inkwell_home / "analytics.json").exists()
+    assert not (nib_home / "analytics.json").exists()
     assert j.badge(turn) is None
 
 
@@ -43,7 +43,7 @@ def test_autosave_every_turn_and_resume(lib: Library) -> None:
     assert k.turn("The barn again.").reply == j.turn("The barn again.").reply
 
 
-def test_save_anytime_keeps_session_open(lib: Library, inkwell_home: Path) -> None:
+def test_save_anytime_keeps_session_open(lib: Library, nib_home: Path) -> None:
     j = Journal(lib)
     j.set_setting("auto_save_journal", False)
     j.turn("First thought about the river.")
@@ -61,7 +61,7 @@ def test_save_anytime_keeps_session_open(lib: Library, inkwell_home: Path) -> No
     assert j.close(save=False) is None or True
 
 
-def test_cadence_and_analytics_opt_in(lib: Library, inkwell_home: Path) -> None:
+def test_cadence_and_analytics_opt_in(lib: Library, nib_home: Path) -> None:
     j = Journal(lib)
     j.set_setting("cadence_sensing", True)
     j.set_setting("show_cadence_badge", True)
@@ -78,7 +78,7 @@ def test_cadence_and_analytics_opt_in(lib: Library, inkwell_home: Path) -> None:
     j.save()  # saving twice replaces, never double counts
     fams = storage.aggregate_families(storage.load_analytics_store())
     assert sum(f["uses"] for f in fams) == 2
-    text = (inkwell_home / "analytics.json").read_text(encoding="utf-8")
+    text = (nib_home / "analytics.json").read_text(encoding="utf-8")
     assert "lake" not in text and "daughters" not in text, "analytics hold numbers, not words"
     with pytest.raises(KeyError):
         j.set_setting("nope", True)
@@ -94,15 +94,15 @@ def test_mode_switch_persists(lib: Library) -> None:
     assert [e["kind"] for e in k.entries()] == ["turn", "mode"]
 
 
-def test_storage_helpers(inkwell_home: Path) -> None:
+def test_storage_helpers(nib_home: Path) -> None:
     with pytest.raises(ValueError):
         storage.session_path("../etc/passwd")
     with pytest.raises(ValueError):
         storage.session_path("")
-    (inkwell_home).mkdir(parents=True, exist_ok=True)
-    (inkwell_home / "config.json").write_text("{not json", encoding="utf-8")
+    (nib_home).mkdir(parents=True, exist_ok=True)
+    (nib_home / "config.json").write_text("{not json", encoding="utf-8")
     assert storage.load_settings() == storage.DEFAULT_SETTINGS
-    (inkwell_home / "config.json").write_text('{"cadence_sensing": "yes", "analytics_mode": true}', encoding="utf-8")
+    (nib_home / "config.json").write_text('{"cadence_sensing": "yes", "analytics_mode": true}', encoding="utf-8")
     assert storage.load_settings()["cadence_sensing"] is False
     assert storage.load_settings()["analytics_mode"] is True
     sd = storage.sessions_dir()
@@ -112,7 +112,7 @@ def test_storage_helpers(inkwell_home: Path) -> None:
     assert storage.list_sessions() == []
     with pytest.raises(ValueError):
         storage.read_session(str(sd / "other.json"))
-    (inkwell_home / "analytics.json").write_text("[]", encoding="utf-8")
+    (nib_home / "analytics.json").write_text("[]", encoding="utf-8")
     assert storage.load_analytics_store()["sessions"] == {}
 
 
@@ -146,7 +146,7 @@ def test_cadence_meter() -> None:
 def test_open_rejects_a_session_id_that_is_not_a_plain_name(lib: Library, tmp_path: Path) -> None:
     """A crafted file must not steer /export or autosave outside the journal folders."""
     bad = tmp_path / "crafted.json"
-    bad.write_text(json.dumps({"format": "inkwell-session/1", "id": "../../evil", "seed": 1, "events": []}),
+    bad.write_text(json.dumps({"format": "nib-session/1", "id": "../../evil", "seed": 1, "events": []}),
                    encoding="utf-8")
     with pytest.raises(ValueError):
         Journal(lib).open(str(bad))

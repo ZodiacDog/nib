@@ -1,16 +1,36 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
-// Files on disk for the Node CLI: the same ~/.inkwell layout (or $INKWELL_HOME) as the Python and Rust builds.
+// Nib · contributor: Korg (AI assistant)
+// Files on disk for the Node CLI: the same ~/.nib layout (or $NIB_HOME) as the Python and Rust builds.
 
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeSync } from "node:fs";
+import { closeSync, cpSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, renameSync, rmSync, writeSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
-import { type AnalyticsStore, checkId, cleanSettings, DEFAULT_SETTINGS, parseSessionFile, type Settings, type Store } from "../journal.ts";
+import { type AnalyticsStore, isAnalyticsFormat, checkId, cleanSettings, DEFAULT_SETTINGS, parseSessionFile, type Settings, type Store } from "../journal.ts";
 import { checkWindow, DEFAULT_WINDOW, isWindow, type Window } from "../window.ts";
 
+/**
+ * $NIB_HOME, else $INKWELL_HOME (the old name), else ~/.nib.
+ * If ~/.nib does not exist yet but the old ~/.inkwell does, ~/.inkwell is copied to ~/.nib once,
+ * so every saved journal, setting and insight carries over. The old folder is left as it was.
+ */
 export function home(): string {
-  return process.env.INKWELL_HOME || join(homedir(), ".inkwell");
+  const env = process.env.NIB_HOME || process.env.INKWELL_HOME;
+  if (env) return env;
+  const base = homedir();
+  const neu = join(base, ".nib");
+  const old = join(base, ".inkwell");
+  if (!existsSync(neu) && existsSync(old) && statSync(old).isDirectory()) {
+    const tmp = join(base, ".nib.migrating-" + process.pid);
+    try {
+      cpSync(old, tmp, { recursive: true });
+      renameSync(tmp, neu);
+    } catch {
+      rmSync(tmp, { recursive: true, force: true });
+      if (!existsSync(neu)) return old; // copy failed: keep using the old folder rather than lose sight of it
+    }
+  }
+  return neu;
 }
 
 /** Temp file in the same folder, fsync, rename: a crash leaves the old file or the new one, never half. */
@@ -95,11 +115,11 @@ export class FileStore implements Store {
   loadAnalytics(): AnalyticsStore {
     try {
       const d = JSON.parse(readFileSync(this.analyticsPath, "utf8"));
-      if (d && d.format === "inkwell-analytics/1" && d.sessions && typeof d.sessions === "object") return d as AnalyticsStore;
+      if (d && isAnalyticsFormat(d.format) && d.sessions && typeof d.sessions === "object") return d as AnalyticsStore;
     } catch {
       // missing or damaged: start empty
     }
-    return { format: "inkwell-analytics/1", sessions: {} };
+    return { format: "nib-analytics/1", sessions: {} };
   }
   saveAnalytics(store: AnalyticsStore): void {
     atomicWrite(this.analyticsPath, JSON.stringify(store, null, 2) + "\n");

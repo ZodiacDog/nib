@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 // The no-install browser journal: the whole engine runs in the page. Sessions are kept in this
 // browser's localStorage (autosave after every reply, resume on the next visit), and Save also
 // downloads the session file, which "Open a saved file" (or any other build) can load again.
@@ -8,11 +8,12 @@
 
 import libraryData from "../../../library/prompts.json" with { type: "json" };
 import { Api, HttpError } from "../api.ts";
-import { type AnalyticsStore, checkId, cleanSettings, DEFAULT_SETTINGS, Journal, parseSessionFile, type Settings, type Store } from "../journal.ts";
+import { type AnalyticsStore, isAnalyticsFormat, checkId, cleanSettings, DEFAULT_SETTINGS, Journal, parseSessionFile, type Settings, type Store } from "../journal.ts";
 import { libraryFromData } from "../library.ts";
 import { checkWindow, DEFAULT_WINDOW, isWindow, type Window } from "../window.ts";
 
-const PREFIX = "inkwell:";
+const PREFIX = "nib:";
+const LEGACY_PREFIX = "inkwell:"; // the prefix used before the rename
 
 /** A Storage-like map, so the page still works (for this visit) where localStorage is blocked. */
 class MemoryStorage {
@@ -25,12 +26,30 @@ class MemoryStorage {
 }
 type KV = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
 
+/**
+ * Copy anything saved under the old "inkwell:" prefix to "nib:" (the app was renamed on 2026-12-16),
+ * unless a "nib:" value is already there. The old entries are left in place.
+ */
+export function migrateLegacyStorage(kv: KV): number {
+  const old = LEGACY_PREFIX;
+  const keys: string[] = [];
+  for (let i = 0; i < kv.length; i++) { const k = kv.key(i); if (k !== null && k.startsWith(old)) keys.push(k); }
+  let copied = 0;
+  for (const k of keys) {
+    const target = PREFIX + k.slice(old.length);
+    const v = kv.getItem(k);
+    if (v !== null && kv.getItem(target) === null) { kv.setItem(target, v); copied++; }
+  }
+  return copied;
+}
+
 export function pickStorage(): { kv: KV; persistent: boolean } {
   try {
     const ls = globalThis.localStorage;
     const probe = PREFIX + "probe";
     ls.setItem(probe, "1");
     ls.removeItem(probe);
+    migrateLegacyStorage(ls);
     return { kv: ls, persistent: true };
   } catch {
     return { kv: new MemoryStorage(), persistent: false };
@@ -76,9 +95,9 @@ export class LocalStore implements Store {
   loadAnalytics(): AnalyticsStore {
     try {
       const d = JSON.parse(this.kv.getItem(PREFIX + "analytics") ?? "");
-      if (d && d.format === "inkwell-analytics/1" && d.sessions) return d as AnalyticsStore;
+      if (d && isAnalyticsFormat(d.format) && d.sessions) return d as AnalyticsStore;
     } catch { /* empty */ }
-    return { format: "inkwell-analytics/1", sessions: {} };
+    return { format: "nib-analytics/1", sessions: {} };
   }
   saveAnalytics(store: AnalyticsStore): void { this.put("analytics", JSON.stringify(store)); }
 }
@@ -87,7 +106,7 @@ export class LocalStore implements Store {
 export function makeBackend(kv: KV, persistent: boolean): Record<string, unknown> {
   const lib = libraryFromData(libraryData);
   const store = new LocalStore(kv);
-  const journal = new Journal(lib, store, "inkwell-ts-browser");
+  const journal = new Journal(lib, store, "nib-ts-browser");
   const api = new Api(journal);
   const wrap = <T>(fn: () => T): Promise<T> => {
     try { return Promise.resolve(fn()); } catch (e) { return Promise.reject(e instanceof HttpError ? e : new Error((e as Error).message)); }

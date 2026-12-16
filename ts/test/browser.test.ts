@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // The browser backend (localStorage store, Save with download, resume, open a saved file), run in Node
-// against an in-memory Storage, plus a real headless-Chrome run of standalone/inkwell.html when Chrome exists.
+// against an in-memory Storage, plus a real headless-Chrome run of standalone/nib.html when Chrome exists.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
@@ -26,11 +26,11 @@ test("browser backend: autosave to localStorage, Save downloads the file, resume
   const r = await b.turn("I think the orchard needs a new fence.", null);
   assert.ok(r.reply.length > 0);
   const keys = [...kv.m.keys()];
-  assert.ok(keys.some((k) => k.startsWith("inkwell:session:")), "autosaved after the reply");
+  assert.ok(keys.some((k) => k.startsWith("nib:session:")), "autosaved after the reply");
   const saved = await b.save();
-  assert.match(saved.message, /Saved in this browser and downloaded inkwell-.*\.json/);
-  assert.equal(JSON.parse(saved.download.text).format, "inkwell-session/1");
-  assert.ok(keys.length <= kv.m.size && [...kv.m.keys()].some((k) => k.startsWith("inkwell:journal:")));
+  assert.match(saved.message, /Saved in this browser and downloaded nib-.*\.json/);
+  assert.equal(JSON.parse(saved.download.text).format, "nib-session/1");
+  assert.ok(keys.length <= kv.m.size && [...kv.m.keys()].some((k) => k.startsWith("nib:journal:")));
   const again = makeBackend(kv, true) as unknown as B;
   const st = await again.state();
   assert.equal(st.unfinished.length, 1);
@@ -51,25 +51,25 @@ test("browser backend: open a downloaded file, settings persist, insights stay o
   await assert.rejects(b.analytics(), /insights are off/);
   await b.setSetting("analytics_mode", true);
   assert.deepStrictEqual(await b.setWindow("300"), { window: "300" });
-  assert.equal(kv.getItem("inkwell:context_window"), "300");
+  assert.equal(kv.getItem("nib:context_window"), "300");
   await assert.rejects(b.setWindow("5"), /unknown context window/);
-  assert.equal(JSON.parse(kv.getItem("inkwell:settings")!).analytics_mode, true);
+  assert.equal(JSON.parse(kv.getItem("nib:settings")!).analytics_mode, true);
   assert.equal((await b.analytics()).summary.turns, 1);
-  await assert.rejects(b.importFile("{\"format\": \"nope\"}"), /not an Inkwell session file/);
+  await assert.rejects(b.importFile("{\"format\": \"nope\"}"), /not a Nib session file/);
 });
 
 test("standalone page is up to date with web/ and the engine", () => {
   const r = spawnSync(process.execPath, [repoPath("ts/scripts/build-web.mjs"), "--check"], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
-  const html = readFileSync(repoPath("ts/standalone/inkwell.html"), "utf8");
+  const html = readFileSync(repoPath("ts/standalone/nib.html"), "utf8");
   assert.equal(/<script[^>]+src=|<link[^>]+href=|https?:\/\//i.test(html), false, "no external files or requests");
 });
 
 const CHROME = ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", process.env.CHROME ?? ""].find((p) => p && existsSync(p));
 
 test("standalone page in headless Chrome: write, Ctrl+S saves and downloads, reload offers resume", { skip: CHROME ? false : "no Chrome found" }, async () => {
-  const profile = mkdtempSync(join(tmpdir(), "inkwell-chrome-"));
-  const downloads = mkdtempSync(join(tmpdir(), "inkwell-dl-"));
+  const profile = mkdtempSync(join(tmpdir(), "nib-chrome-"));
+  const downloads = mkdtempSync(join(tmpdir(), "nib-dl-"));
   const chrome = spawn(CHROME!, ["--headless=new", "--no-sandbox", "--disable-gpu", "--remote-debugging-port=0", "--user-data-dir=" + profile,
     "--no-first-run", "about:blank"], { stdio: "ignore" });
   try {
@@ -98,7 +98,7 @@ test("standalone page in headless Chrome: write, Ctrl+S saves and downloads, rel
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     await send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
     await send("Page.enable");
-    await send("Page.navigate", { url: "file://" + repoPath("ts/standalone/inkwell.html") });
+    await send("Page.navigate", { url: "file://" + repoPath("ts/standalone/nib.html") });
     await sleep(800);
     assert.ok((await evaluate("document.querySelector('#journal .ink').textContent")).length > 0, "opener shown");
     await evaluate("(() => { const e = document.getElementById('entry'); e.value = 'I keep circling back to the old barn and the orchard.'; " +
@@ -106,11 +106,11 @@ test("standalone page in headless Chrome: write, Ctrl+S saves and downloads, rel
     await sleep(300);
     const replies = await evaluate("document.querySelectorAll('#journal .ink').length");
     assert.equal(replies, 2, "a reply was written");
-    assert.ok(await evaluate("Object.keys(localStorage).some(k => k.startsWith('inkwell:session:'))"), "autosaved to localStorage");
+    assert.ok(await evaluate("Object.keys(localStorage).some(k => k.startsWith('nib:session:'))"), "autosaved to localStorage");
     await evaluate("document.getElementById('entry').dispatchEvent(new KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true }))");
     let files: string[] = [];
     for (let i = 0; i < 50 && !files.some((f) => f.endsWith(".json")); i++) { await sleep(100); files = readdirSync(downloads); }
-    assert.ok(files.some((f) => /^inkwell-.*\.json$/.test(f)), "Ctrl+S downloaded the session file");
+    assert.ok(files.some((f) => /^nib-.*\.json$/.test(f)), "Ctrl+S downloaded the session file");
     assert.match(await evaluate("document.getElementById('status').textContent"), /Saved in this browser/);
     await send("Page.reload");
     await sleep(800);
@@ -118,14 +118,14 @@ test("standalone page in headless Chrome: write, Ctrl+S saves and downloads, rel
     await evaluate("document.querySelector('#resume button').click()");
     await sleep(300);
     assert.match(await evaluate("document.getElementById('journal').textContent"), /old barn and the orchard/);
-    // Settings: the context window select changes how far back Inkwell looks and is remembered by the browser
+    // Settings: the context window select changes how far back Nib looks and is remembered by the browser
     await evaluate("document.querySelector('[data-panel=settings]').click()");
     await sleep(200);
-    assert.match(await evaluate("document.getElementById('panelBody').textContent"), /How far back Inkwell looks/);
+    assert.match(await evaluate("document.getElementById('panelBody').textContent"), /How far back Nib looks/);
     await evaluate("(() => { const s = document.querySelector('#panelBody select'); s.value = 'open'; s.dispatchEvent(new Event('change')); })()");
     await sleep(200);
     assert.match(await evaluate("document.getElementById('status').textContent"), /this whole session/);
-    assert.equal(await evaluate("localStorage.getItem('inkwell:context_window')"), "open");
+    assert.equal(await evaluate("localStorage.getItem('nib:context_window')"), "open");
     ws.close();
   } finally {
     chrome.kill();

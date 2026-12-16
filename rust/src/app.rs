@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 //! The journal: one session plus settings, autosave, save-anytime and resume.
 
 use crate::engine::{Session, Signals, Turn};
@@ -136,7 +136,7 @@ impl Journal {
         Ok(opener)
     }
 
-    /// Change how far back Inkwell looks, for this session and for new ones. The journal keeps everything.
+    /// Change how far back Nib looks, for this session and for new ones. The journal keeps everything.
     pub fn set_window(&mut self, window: &str) -> Result<(), String> {
         self.session.set_window(window)?;
         self.window = window.to_string();
@@ -154,8 +154,8 @@ impl Journal {
 
     pub fn to_json(&self) -> Json {
         Json::obj(vec![
-            ("format", Json::s("inkwell-session/1")),
-            ("app", Json::s(&format!("inkwell-rust {}", crate::VERSION))),
+            ("format", Json::s("nib-session/1")),
+            ("app", Json::s(&format!("nib-rust {}", crate::VERSION))),
             ("id", Json::s(&self.id)),
             ("seed", Json::Int(i64::from(self.session.seed))),
             ("start_mode", Json::s(&self.session.start_mode)),

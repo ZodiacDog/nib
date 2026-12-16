@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 //! The local web journal: a tiny HTTP/1.1 server bound to 127.0.0.1 only, serving the shared page
-//! in web/ (built into the binary). POSTs need the X-Inkwell header and a localhost Host.
+//! in web/ (built into the binary). POSTs need the X-Nib header and a localhost Host.
 
 use crate::app::Journal;
 use crate::engine::clean_signals;
@@ -52,7 +52,7 @@ pub fn route(
 ) -> Response {
     let allowed = [format!("127.0.0.1:{port}"), format!("localhost:{port}")];
     if !allowed.iter().any(|h| h == host) {
-        return error(403, "Inkwell only answers on localhost");
+        return error(403, "Nib only answers on localhost");
     }
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     if method == "GET" {
@@ -94,12 +94,12 @@ pub fn route(
                 let fmt = query_param(query, "format").unwrap_or_else(|| "md".into());
                 let (name, mime, text) = match fmt.as_str() {
                     "md" => (
-                        format!("inkwell-{}.md", j.id),
+                        format!("nib-{}.md", j.id),
                         "text/markdown",
                         report::markdown(&j.session, &j.id, &j.created) + "\n",
                     ),
                     "json" => (
-                        format!("inkwell-{}.json", j.id),
+                        format!("nib-{}.json", j.id),
                         "application/json",
                         j.to_json().to_pretty() + "\n",
                     ),
@@ -114,7 +114,7 @@ pub fn route(
                             .cloned()
                             .unwrap_or_default();
                         (
-                            format!("inkwell-{}-insights.csv", j.id),
+                            format!("nib-{}-insights.csv", j.id),
                             "text/csv",
                             report::families_csv(&fams),
                         )
@@ -246,7 +246,7 @@ fn handle(stream: &mut TcpStream, j: &mut Journal, port: u16) -> std::io::Result
             let v = v.trim().to_string();
             match k.trim().to_ascii_lowercase().as_str() {
                 "host" => host = v,
-                "x-inkwell" => xink = Some(v),
+                "x-nib" => xink = Some(v),
                 "content-length" => length = v.parse().unwrap_or(usize::MAX),
                 _ => {}
             }
@@ -282,7 +282,9 @@ fn handle(stream: &mut TcpStream, j: &mut Journal, port: u16) -> std::io::Result
 pub fn serve(j: &mut Journal, port: u16, max_requests: Option<usize>) -> std::io::Result<()> {
     let listener = TcpListener::bind(("127.0.0.1", port))?;
     let port = listener.local_addr()?.port();
-    println!("Inkwell is open at http://127.0.0.1:{port}/  (only on this computer). Press Ctrl+C to stop.");
+    println!(
+        "Nib is open at http://127.0.0.1:{port}/  (only on this computer). Press Ctrl+C to stop."
+    );
     for (served, stream) in listener.incoming().enumerate() {
         if let Ok(mut s) = stream {
             let _ = handle(&mut s, j, port);

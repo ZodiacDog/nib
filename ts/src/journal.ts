@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 // The journal: one session plus settings, autosave, save-anytime and resume.
 // Storage is pluggable: files on disk for the Node CLI, localStorage in the browser.
 
@@ -11,17 +11,20 @@ import * as R from "./report.ts";
 import { DEFAULT_WINDOW, isWindow, type Window, WINDOW_CHOICES, WINDOW_HELP, WINDOW_LABEL } from "./window.ts";
 
 export const VERSION = "1.0.0";
+/** Format tags written before the app was renamed from Inkwell on 2026-12-16 are still read. */
+export const isSessionFormat = (f: unknown): boolean => f === "nib-session/1" || f === "inkwell-session/1";
+export const isAnalyticsFormat = (f: unknown): boolean => f === "nib-analytics/1" || f === "inkwell-analytics/1";
 export type Settings = Record<"cadence_sensing" | "show_cadence_badge" | "analytics_mode" | "auto_save_journal", boolean>;
 export const DEFAULT_SETTINGS: Settings = { cadence_sensing: false, show_cadence_badge: false, analytics_mode: false, auto_save_journal: true };
 export const SETTING_HELP: Record<keyof Settings, string> = {
-  cadence_sensing: "Lets Inkwell notice how you type (pauses, speed, corrections) as four summary numbers per entry, to time its questions; your keystrokes are never saved.",
-  show_cadence_badge: "Shows you the exact numbers Inkwell noticed after each entry.",
+  cadence_sensing: "Lets Nib notice how you type (pauses, speed, corrections) as four summary numbers per entry, to time its questions; your keystrokes are never saved.",
+  show_cadence_badge: "Shows you the exact numbers Nib noticed after each entry.",
   analytics_mode: "Keeps a private summary of your sessions on this computer so you can see patterns over time.",
   auto_save_journal: "Saves your journal after every reply, so nothing is lost if the window closes.",
 };
 export const SETTING_LABELS: Record<keyof Settings, string> = {
   cadence_sensing: "Notice my typing rhythm",
-  show_cadence_badge: "Show me what Inkwell noticed",
+  show_cadence_badge: "Show me what Nib noticed",
   analytics_mode: "Keep session insights",
   auto_save_journal: "Autosave after every reply",
 };
@@ -42,11 +45,11 @@ export function cleanSettings(raw: unknown): Settings {
 }
 
 export interface SessionFile {
-  format: "inkwell-session/1"; app: string; id: string; seed: number; start_mode: string; mode: string; start_window?: string; window?: string;
+  format: "nib-session/1" | "inkwell-session/1"; app: string; id: string; seed: number; start_mode: string; mode: string; start_window?: string; window?: string;
   created: string; updated: string; status: string; opener: string; events: Event[];
 }
 export interface SessionSummary { id: string; status: string; updated: string; created: string; mode: string; turns: number; preview: string }
-export interface AnalyticsStore { format: "inkwell-analytics/1"; sessions: Record<string, { summary: Record<string, unknown>; families: R.FamilyRow[] }> }
+export interface AnalyticsStore { format: "nib-analytics/1"; sessions: Record<string, { summary: Record<string, unknown>; families: R.FamilyRow[] }> }
 
 export interface Store {
   loadSettings(): Settings;
@@ -94,8 +97,8 @@ export function newId(d: Date = new Date()): string {
 }
 
 export function parseSessionFile(data: unknown): SessionFile {
-  if (!data || typeof data !== "object" || (data as { format?: unknown }).format !== "inkwell-session/1") {
-    throw new TypeError("not an Inkwell session file");
+  if (!data || typeof data !== "object" || !isSessionFormat((data as { format?: unknown }).format)) {
+    throw new TypeError("not a Nib session file");
   }
   return data as SessionFile;
 }
@@ -107,7 +110,7 @@ export function summarize(text: string): SessionSummary | null {
   } catch {
     return null;
   }
-  if (!data || typeof data !== "object" || (data as { format?: unknown }).format !== "inkwell-session/1") return null;
+  if (!data || typeof data !== "object" || !isSessionFormat((data as { format?: unknown }).format)) return null;
   const d = data as Partial<SessionFile>;
   const turns = (Array.isArray(d.events) ? d.events : []).filter((e) => e && e.type === "turn") as Array<{ text: string }>;
   return { id: String(d.id ?? ""), status: d.status ?? "open", updated: d.updated ?? "", created: d.created ?? "",
@@ -207,7 +210,7 @@ export class Journal {
     return opener;
   }
 
-  /** Change how far back Inkwell looks, for this session and for new ones. The journal keeps everything. */
+  /** Change how far back Nib looks, for this session and for new ones. The journal keeps everything. */
   setWindow(window: string): void {
     this.session.setWindow(window);
     this.window = this.session.window;
@@ -222,7 +225,7 @@ export class Journal {
   }
 
   toFile(): SessionFile {
-    return { format: "inkwell-session/1", app: this.app, id: this.id, seed: this.session.seed, start_mode: this.session.startMode,
+    return { format: "nib-session/1", app: this.app, id: this.id, seed: this.session.seed, start_mode: this.session.startMode,
       mode: this.session.mode, start_window: this.session.startWindow, window: this.session.window, created: this.created, updated: now(), status: this.status, opener: this.session.opener, events: this.session.events };
   }
 
@@ -284,11 +287,11 @@ export class Journal {
   }
 
   exportFile(fmt: string): { name: string; mime: string; text: string } {
-    if (fmt === "md") return { name: `inkwell-${this.id}.md`, mime: "text/markdown", text: this.markdown() };
-    if (fmt === "json") return { name: `inkwell-${this.id}.json`, mime: "application/json", text: JSON.stringify(this.toFile(), null, 2) + "\n" };
+    if (fmt === "md") return { name: `nib-${this.id}.md`, mime: "text/markdown", text: this.markdown() };
+    if (fmt === "json") return { name: `nib-${this.id}.json`, mime: "application/json", text: JSON.stringify(this.toFile(), null, 2) + "\n" };
     if (fmt === "csv") {
       if (!this.settings.analytics_mode) throw new Error("Session insights are off. Turn them on in Settings.");
-      return { name: `inkwell-${this.id}-insights.csv`, mime: "text/csv", text: R.familiesCsv(R.analytics(this.session).families as unknown as Array<Record<string, unknown>>) };
+      return { name: `nib-${this.id}-insights.csv`, mime: "text/csv", text: R.familiesCsv(R.analytics(this.session).families as unknown as Array<Record<string, unknown>>) };
     }
     throw new RangeError("format must be md, json or csv");
   }

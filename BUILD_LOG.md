@@ -1,6 +1,6 @@
-# Inkwell — Build Log
+# Nib — Build Log
 
-A transparent, end-to-end record of **Inkwell** from its very first spark to final release.
+A transparent, end-to-end record of **Nib** from its very first spark to final release.
 
 ---
 
@@ -24,11 +24,11 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 
 ---
 
-## Entry 3 — Name Locked ("Inkwell") & Opt-In Analytics Mode (December 13, 2026, 12:06 PM CST)
+## Entry 3 — Name Locked ("Nib") & Opt-In Analytics Mode (December 13, 2026, 12:06 PM CST)
 
 **ML's decisions:**
-- **Name:** **Inkwell**.
-- **Opt-in Analytics Mode:** Add a dedicated opt-in mode to inspect engagement data points and measures—both to help users improve the quality of their own reflection and to give ML concrete feedback on which conversational prompts work best when tuning Inkwell.
+- **Name:** **Nib**.
+- **Opt-in Analytics Mode:** Add a dedicated opt-in mode to inspect engagement data points and measures—both to help users improve the quality of their own reflection and to give ML concrete feedback on which conversational prompts work best when tuning Nib.
 - **Milestone:** Complete blueprint saved at `DESIGN_BLUEPRINT.md` for final sign-off before Phase 1 implementation.
 
 ---
@@ -36,7 +36,7 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 ## Entry 4 — Blueprint Signed Off, Save-Anytime & Roadmap (December 13, 2026, 12:19 PM CST)
 
 **ML's decisions:**
-- Blueprint approved. Keep Inkwell user friendly and let users **save at any point**.
+- Blueprint approved. Keep Nib user friendly and let users **save at any point**.
 - **Text first, audio later.** Audio is the natural v2 step; v1 focuses on optimizing the text experience.
 - **No video or visual persona.** ML's reasoning: video turns reflection into a conversation with another being and invites tangents. His example: *"...so when you think of- wait, did your shirt just change?"* — and an ELIZA-style system dutifully reflecting that back pulls the user away from their own thought.
 - Added Sections 9 (User-Friendliness & Save-Anytime) and 10 (Roadmap & Scope Boundaries) to the blueprint.
@@ -47,7 +47,7 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 ## Entry 5 — Build Begins: Four Languages (December 13, 2026, 12:27 PM CST)
 
 **ML's decisions (t308u–t310u):**
-- Inkwell is to be **complete in Python, Rust and SCRAWL**, plus **one more language**. After a look at ELIZA's own language (MAD-SLIP, which today needs an emulated IBM 7094) and the most popular modern and classic languages, ML chose **TypeScript, for user ease**: the browser version can run with nothing to install.
+- Nib is to be **complete in Python, Rust and SCRAWL**, plus **one more language**. After a look at ELIZA's own language (MAD-SLIP, which today needs an emulated IBM 7094) and the most popular modern and classic languages, ML chose **TypeScript, for user ease**: the browser version can run with nothing to install.
 - Build in resumable phases with a clean commit at the end of each: (1) library + Python, (2) Rust, (3) SCRAWL, (4) TypeScript, (5) parity suite, Code Cleaner, docs and CI. Nothing is pushed or published until ML approves.
 
 ---
@@ -61,17 +61,17 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 **Engine contract (`docs/SPEC.md`)**
 - Wrote the language-neutral specification first, so every port follows the same rules: ASCII-only lowercasing, a fixed word-character table, ordered marker scans, integer-only arithmetic, and FNV-1a seeded template choice. No clock or randomness touches a decision.
 - Design choices made while building:
-  - Questions are reflected as questions. If an entry asks something, Inkwell hands the question back ("What do you already suspect?") instead of mirroring it as a statement.
+  - Questions are reflected as questions. If an entry asks something, Nib hands the question back ("What do you already suspect?") instead of mirroring it as a statement.
   - Anti-repetition: a template is never reused until every template that fits the moment has been used, and the same kind of move never comes twice in a row (except the plain "keep going" when nothing else applies).
   - The gentle wrap-up offer waits until at least turn 5 and then shows up at most once every 8 turns.
   - Slot text is lowercase, but "I" is always capitalized and replies start with a capital letter.
 
-**Python (`python/inkwell/`, stdlib only)**
+**Python (`python/nib/`, stdlib only)**
 - The full 5-stage pipeline: analyzer (`text.py`), cadence classifier, fatigue guard and move policy (`policy.py`), library (`library.py`), engine (`engine.py`), and the Reflection Map, analytics and Markdown/CSV exports (`report.py`).
-- Save anytime (`app.py`, `storage.py`): `/save` never ends a session. Autosave after every turn uses an atomic temp-file + fsync + rename. On launch Inkwell offers to resume an unfinished session. `inkwell open <id>` resumes any session by replaying its events, so concept and thread memory come back exactly.
+- Save anytime (`app.py`, `storage.py`): `/save` never ends a session. Autosave after every turn uses an atomic temp-file + fsync + rename. On launch Nib offers to resume an unfinished session. `nib open <id>` resumes any session by replaying its events, so concept and thread memory come back exactly.
 - Privacy: cadence sensing, the badge and analytics all default **OFF**. When cadence sensing is off, signals are discarded before the engine sees them. Signals are cleaned to exactly four numbers. The analytics store holds numbers only, never words. The CLI's raw-terminal reader (`termios`) counts key timing and corrections but never keeps which key was pressed. On pipes or Windows it falls back to latency only.
-- CLI: `inkwell` (offers resume), `new`, `open`, `list`, `serve`, `export`, `analytics [--csv]`, `settings`, `library`, `replay`. Slash commands: `/save /mode /map /settings /set /analytics /export /new /help /quit`.
-- Web UI (`inkwell serve`): a stdlib server on 127.0.0.1 only, with a plain journal page (`web/`) shared by every build. It has a Save button and Ctrl+S, a mode menu, a Settings drawer with a one-sentence explanation beside every toggle, and Map, Insights, Sessions (Continue/New/Download) and Help panels. No avatar and no external requests. POSTs must carry `X-Inkwell: 1` and a localhost Host header, to block other sites and DNS rebinding.
+- CLI: `nib` (offers resume), `new`, `open`, `list`, `serve`, `export`, `analytics [--csv]`, `settings`, `library`, `replay`. Slash commands: `/save /mode /map /settings /set /analytics /export /new /help /quit`.
+- Web UI (`nib serve`): a stdlib server on 127.0.0.1 only, with a plain journal page (`web/`) shared by every build. It has a Save button and Ctrl+S, a mode menu, a Settings drawer with a one-sentence explanation beside every toggle, and Map, Insights, Sessions (Continue/New/Download) and Help panels. No avatar and no external requests. POSTs must carry `X-Nib: 1` and a localhost Host header, to block other sites and DNS rebinding.
 - **Measured:** 58 pytest tests pass, including a real pseudo-terminal test of the raw reader and a real HTTP server test. Line+branch coverage is **94%**. `ruff` is clean, and `mypy --strict` is clean on 12 files.
 - 13 scripted sessions (416 turns) are in `parity/sessions/`. Their Python decisions are committed as golden files in `parity/golden/` for the other builds to match.
 
@@ -79,15 +79,15 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 
 ## Entry 7 — Phase 2 Complete: Rust (December 13, 2026, 1:02 PM CST)
 
-**Rust crate (`rust/`, zero dependencies, `inkwell-rs`)**
+**Rust crate (`rust/`, zero dependencies, `nib-rs`)**
 - A full port of the engine, following `docs/SPEC.md`:
   - `text.rs`: analyzer.
   - `policy.rs`: cadence classifier, fatigue guard, move policy and FNV-1a pick.
-  - `library.rs`: the shared `prompts.json` is built into the binary, and `--library` or `INKWELL_LIBRARY` can override it.
+  - `library.rs`: the shared `prompts.json` is built into the binary, and `--library` or `NIB_LIBRARY` can override it.
   - `engine.rs`, `report.rs`: Reflection Map, analytics, Markdown and CSV.
-  - `storage.rs`: atomic temp + fsync + rename writes, the same `~/.inkwell` layout, and the same session and analytics formats as Python.
+  - `storage.rs`: atomic temp + fsync + rename writes, the same `~/.nib` layout, and the same session and analytics formats as Python.
   - `app.rs`: save-anytime, autosave and resume.
-  - `web.rs`: a hand-written HTTP/1.1 server on 127.0.0.1 serving the same plain journal page, with the same Host and `X-Inkwell` guards and a 1 MB body limit.
+  - `web.rs`: a hand-written HTTP/1.1 server on 127.0.0.1 serving the same plain journal page, with the same Host and `X-Nib` guards and a 1 MB body limit.
   - `main.rs`: the same CLI commands and slash commands as Python.
 - Because the crate has no dependencies, it includes its own small strict JSON reader and writer (`json.rs`), which handles surrogate pairs and compares objects order-free.
 - **Parity on first build:** all 13 scripted sessions (416 turns) gave decisions, replies, Reflection Maps and analytics identical to the Python golden files.
@@ -108,7 +108,7 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 
 ## Entry 8 — Phase 3 Complete: SCRAWL v1.4.0 (`rosetta`) (December 13, 2026, 1:05 PM CST)
 
-**What "Inkwell in SCRAWL" honestly means.** SCRAWL is a register machine. It has integers, labels, countdown loops and compare-and-swap, but no strings and no subtraction. So the parts of Inkwell that read and write text can't be expressed in it: tokenizing, filling templates and saving files. That follows the same split KEYSTONE13 used. Every integer decision that steers the conversation is written in SCRAWL and runs on the real rosetta 1.4.0 VM:
+**What "Nib in SCRAWL" honestly means.** SCRAWL is a register machine. It has integers, labels, countdown loops and compare-and-swap, but no strings and no subtraction. So the parts of Nib that read and write text can't be expressed in it: tokenizing, filling templates and saving files. That follows the same split KEYSTONE13 used. Every integer decision that steers the conversation is written in SCRAWL and runs on the real rosetta 1.4.0 VM:
 
 | Program | What it decides | Size |
 |---|---|---|
@@ -118,7 +118,7 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 | `scrawl/template_pick.scrawl` | which template: r mod n by repeated subtraction | 13 instructions, 105-byte frame |
 
 - Comparisons are countdown loops. The last move is decoded into flags by a chain of `loop` steps, and mode and cadence are decoded the same way. Compiled SYNAPSE frames are committed in `scrawl/frames/`.
-- **Inkwell, SCRAWL edition** (`scrawl/inkwell_scrawl.py`): a working journal (the same interactive commands, or `replay`) where a thin Python host reads the text and keeps the journal, and **every decision is made by the four SCRAWL programs on the VM**.
+- **Nib, SCRAWL edition** (`scrawl/nib_scrawl.py`): a working journal (the same interactive commands, or `replay`) where a thin Python host reads the text and keeps the journal, and **every decision is made by the four SCRAWL programs on the VM**.
 
 **Measured on the real rosetta 1.4.0 VM:**
 - `scrawl/check_scrawl.py --rust …`: all 4 programs pass `rosetta check` with no notes. Each compiles, decompiles and recompiles to identical bytes and matches its committed frame. Each one's sample input yields its documented result.
@@ -128,7 +128,7 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
   - policy: 1,693
   - pick: 7,424, every r 0–255 × n 1–29
 - **SCRAWL edition replay: 13 of 13 scripted sessions (416 turns) are identical** to the Python golden files: every move, template, reply, Reflection Map and analytics number.
-- Added `inkwell-rs policy-table` for the three-way check, and a pluggable `Decider` in the Python engine, so the SCRAWL edition reuses the host without forking it.
+- Added `nib-rs policy-table` for the three-way check, and a pluggable `Decider` in the Python engine, so the SCRAWL edition reuses the host without forking it.
 - Python suite: 61 tests, including 3 that run the VM. ruff and mypy --strict are clean.
 
 ---
@@ -139,8 +139,8 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 - `src/text.ts`, `policy.ts`, `library.ts`, `engine.ts`, `report.ts`: the engine, following `docs/SPEC.md`.
 - `src/journal.ts`: save-anytime, autosave and resume, with pluggable storage.
 - `src/api.ts`: the web API without HTTP. It gives the same answers as the Python and Rust servers.
-- **Node CLI** (`node ts/src/node/cli.ts`, `npm run cli`): the same commands and slash commands as the other builds. It uses the same `~/.inkwell` files, written with atomic temp + fsync + rename, so any build can open a session that this one saved. `serve` runs the shared web page on 127.0.0.1 with the same Host, `X-Inkwell` and 1 MB guards. On a terminal, opt-in cadence uses key timing from readline keypress events and never records which key. On a pipe it measures latency only.
-- **No-install browser page** (`ts/standalone/inkwell.html`): one self-contained file with the page, styles, `web/ui.js`, the engine and the library. Open it from disk and start writing. It makes no network requests.
+- **Node CLI** (`node ts/src/node/cli.ts`, `npm run cli`): the same commands and slash commands as the other builds. It uses the same `~/.nib` files, written with atomic temp + fsync + rename, so any build can open a session that this one saved. `serve` runs the shared web page on 127.0.0.1 with the same Host, `X-Nib` and 1 MB guards. On a terminal, opt-in cadence uses key timing from readline keypress events and never records which key. On a pipe it measures latency only.
+- **No-install browser page** (`ts/standalone/nib.html`): one self-contained file with the page, styles, `web/ui.js`, the engine and the library. Open it from disk and start writing. It makes no network requests.
   - Autosave after every reply goes to the browser's localStorage.
   - **Save** and **Ctrl+S** save to localStorage and also download the session `.json`.
   - On the next visit the page offers to resume an unfinished session.
@@ -148,7 +148,7 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
   - If localStorage is blocked, the page keeps the session in memory for that visit, and Save still downloads the file.
   - `npm run build:web` rebuilds the file. `--check` fails if the committed copy is out of date.
 - Kept two edits that were uncommitted from the paused session, after checking each:
-  - `python/inkwell/text.py`: an empty lexicon phrase never matches. Before, it matched without advancing, so the scan looped forever. Rust already had this guard, and TypeScript now has it too.
+  - `python/nib/text.py`: an empty lexicon phrase never matches. Before, it matched without advancing, so the scan looped forever. Rust already had this guard, and TypeScript now has it too.
   - `web/ui.js`: the "Open a saved file" button, shown only when the backend can import a file (the browser build). Save now also triggers a download when the backend returns one.
 - **Measured:** 29 of 29 `node --test` tests pass:
   - 14 golden parity checks. All 13 scripted sessions (416 turns) are identical to the Python golden files.
@@ -165,7 +165,7 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 
 ## Entry 10 — Adjustable Context Window (December 16, 2026)
 
-**ML's idea:** let the user choose how much of their recent writing Inkwell looks at. The options are **300 words**, **1,000 words** (the default) or **Open**. ML's rules:
+**ML's idea:** let the user choose how much of their recent writing Nib looks at. The options are **300 words**, **1,000 words** (the default) or **Open**. ML's rules:
 - The window limits only what the engine *looks at*. The saved journal always stays complete.
 - Open means the current session only, never past entries.
 - In Open, recent text weighs more, and an older thread resurfaces only when the user's recent text touches it again.
@@ -185,7 +185,7 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 - Where to change it, each with the same one-sentence explanation:
   - the Settings drawer of every web UI (a select);
   - `/window 300|1000|open` in all three CLIs and the SCRAWL edition;
-  - `inkwell settings context_window …`.
+  - `nib settings context_window …`.
 - **SCRAWL:** a new program, `scrawl/thread_gate.scrawl` (17 instructions, 142-byte frame), decides on the rosetta VM whether each concept may come back as a thread. Counting words needs text, so the SCRAWL edition's Python host keeps the window index.
 
 **Measured:**
@@ -223,7 +223,7 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
 - **Code Cleaner 2.0.0 pass.** Findings and decisions are in `docs/CODE_CLEANER.md`.
   - **Real bug fixed:** Python and Rust `Journal.open` trusted the session id inside a file. `/export` and autosave name files after that id, so a crafted file could write outside the journal folders. Both now reject any id that isn't `[0-9a-z-]`, as TypeScript already did, with a test in all three.
 - **Bug found by the parity suite:** the TypeScript CLI exited before a piped stdout drained, so a replay over 64 KiB came out cut off. It now exits after the drain.
-- `README.md`: what Inkwell is, how to run each version, how parity is proven, the layout, and the limitations.
+- `README.md`: what Nib is, how to run each version, how parity is proven, the layout, and the limitations.
 - `.github/workflows/ci.yml` has four jobs:
   - Python on 3.10 and 3.13: pytest, ruff, mypy.
   - Rust: test, clippy -D warnings.
@@ -272,7 +272,7 @@ the README quickstarts as written; LICENSE, AUTHORS, CHANGELOG and CI.
 - Resume question "Continue it? [Y/n]": a sentence typed there was discarded in Python, Rust and TypeScript.
   Only `n`/`no` now starts fresh; any other non-yes/no answer continues the session and is kept as the next entry.
 - The SCRAWL edition never offered to resume an unfinished session. It now does, using the same rule.
-- Ctrl+C: TypeScript printed `inkwell-ts: readline was closed` (exit 1) and, with autosave off, lost entries
+- Ctrl+C: TypeScript printed `nib-ts: readline was closed` (exit 1) and, with autosave off, lost entries
   since the last `/save`. Rust died on SIGINT with the same loss when autosave was off. Both now leave like
   `/quit`. Rust installs a SIGINT flag through the C library `signal()` and reads the terminal with `poll()`
   and `read()`, because Rust's stdin retries interrupted reads.
@@ -291,3 +291,23 @@ the README quickstarts as written; LICENSE, AUTHORS, CHANGELOG and CI.
   analyze: 615 issues (26 high, 65 medium, 524 low), up from 593. The 3 new high findings are the `unsafe` blocks
   of the Rust Ctrl+C handler (C library calls); the rest are the previously triaged complexity, test-spawn and
   false-positive findings.
+
+---
+
+## Entry 13 — Renamed from Inkwell to Nib (December 16, 2026)
+
+**ML's request:**
+> *"Make Inkwell Nib and correct all files/ docements. Make a demo. Lets keep thinking about 'Recipe' names."*
+
+**Formerly Inkwell.** The app was renamed **Nib** on December 16, 2026, because of the INKWELL AI
+trademark application and the crowding of that name. ML chose Nib.
+
+- Every code identifier, command (`nib`, `nib-rs`, `nib-ts`, `scrawl/nib_scrawl.py`), package and crate
+  name (`nib-journal`, because plain `nib` is taken on the registries), data folder (`~/.nib`,
+  `$NIB_HOME`), file name (`ts/standalone/nib.html`), page title, document, CI setting and test now says Nib.
+- Saved journals are not lost: an old `~/.inkwell` folder is copied to `~/.nib` the first time Nib runs
+  (an existing `~/.nib` is never overwritten, and the old folder stays), `$INKWELL_HOME` and
+  `$INKWELL_LIBRARY` still work, files with the old `inkwell-session/1`, `inkwell-analytics/1` and
+  `inkwell-library/1` tags are still read, and the browser page copies old `inkwell:` localStorage
+  entries. Migration tests were added in Python, Rust and TypeScript.
+- The name Inkwell now appears only in these history notes and in the code that reads old saves.

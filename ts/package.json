@@ -1,8 +1,8 @@
 {
-  "name": "inkwell-ts",
+  "name": "nib-journal",
   "version": "1.0.0",
   "private": true,
-  "description": "Inkwell (TypeScript): the engine, a Node CLI, and a no-install browser journal.",
+  "description": "Nib (TypeScript): the engine, a Node CLI, and a no-install browser journal.",
   "license": "MIT",
   "author": "Michael L. McKnight (ML Innovations Research Lab); contributor: Korg (AI assistant)",
   "type": "module",
@@ -10,7 +10,7 @@
     "node": ">=22.18"
   },
   "bin": {
-    "inkwell-ts": "src/node/cli.ts"
+    "nib-ts": "src/node/cli.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

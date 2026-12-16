@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 from __future__ import annotations
 
-from inkwell.library import Library
-from inkwell.text import analyze, clauses, is_word_char, lower_ascii, scan, tokenize
+from nib.library import Library
+from nib.text import analyze, clauses, is_word_char, lower_ascii, scan, tokenize
 
 
 def test_tokenize_ascii_rules() -> None:

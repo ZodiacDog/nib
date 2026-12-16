@@ -14,7 +14,7 @@ import { lib, repoPath, tempHome } from "./helpers.ts";
 
 const CLI = repoPath("ts/src/node/cli.ts");
 const run = (args: string[], input: string, home: string) =>
-  spawnSync(process.execPath, [CLI, ...args], { input, encoding: "utf8", cwd: home, env: { ...process.env, INKWELL_HOME: home } });
+  spawnSync(process.execPath, [CLI, ...args], { input, encoding: "utf8", cwd: home, env: { ...process.env, NIB_HOME: home } });
 
 test("CLI: write, save anytime, map, settings, export and quit; the session file and journal are written", () => {
   const home = tempHome();
@@ -27,11 +27,11 @@ test("CLI: write, save anytime, map, settings, export and quit; the session file
   const files = readdirSync(join(home, "sessions"));
   assert.equal(files.length, 1);
   const data = JSON.parse(readFileSync(join(home, "sessions", files[0]), "utf8"));
-  assert.equal(data.format, "inkwell-session/1");
+  assert.equal(data.format, "nib-session/1");
   assert.equal(data.status, "closed");
   assert.equal(data.events.filter((e: { type: string }) => e.type === "turn").length, 2);
   assert.ok(existsSync(join(home, "journal", files[0].replace(".json", ".md"))));
-  assert.ok(existsSync(join(home, "inkwell-" + files[0])));
+  assert.ok(existsSync(join(home, "nib-" + files[0])));
   const store = JSON.parse(readFileSync(join(home, "analytics.json"), "utf8"));
   assert.equal(JSON.stringify(store).includes("garden"), false, "analytics hold numbers, never words");
 });
@@ -40,12 +40,12 @@ test("CLI: open resumes a session and keeps its memory; list and export work", (
   const home = tempHome();
   run([], "Entropy counts the ways a system can be arranged.\nHeat spreads out.\n/quit\n", home);
   const id = readdirSync(join(home, "sessions"))[0].replace(".json", "");
-  assert.match(execFileSync(process.execPath, [CLI, "list"], { encoding: "utf8", env: { ...process.env, INKWELL_HOME: home } }), new RegExp(id));
+  assert.match(execFileSync(process.execPath, [CLI, "list"], { encoding: "utf8", env: { ...process.env, NIB_HOME: home } }), new RegExp(id));
   const r = run(["open", id], "Something else entirely here.\n/quit\n", home);
   assert.match(r.stdout, /Welcome back/);
   const data = JSON.parse(readFileSync(join(home, "sessions", id + ".json"), "utf8"));
   assert.equal(data.events.length, 3);
-  const md = execFileSync(process.execPath, [CLI, "export", id], { encoding: "utf8", env: { ...process.env, INKWELL_HOME: home } });
+  const md = execFileSync(process.execPath, [CLI, "export", id], { encoding: "utf8", env: { ...process.env, NIB_HOME: home } });
   assert.match(md, /Entropy counts the ways/);
 });
 
@@ -79,16 +79,16 @@ function http(port: number, method: string, path: string, body?: unknown, header
   });
 }
 
-test("server: localhost only, X-Inkwell required on POST, turn/save/map/export over real HTTP", async () => {
+test("server: localhost only, X-Nib required on POST, turn/save/map/export over real HTTP", async () => {
   const home = tempHome();
-  const j = new Journal(lib, new FileStore(home), "inkwell-ts");
+  const j = new Journal(lib, new FileStore(home), "nib-ts");
   const server = makeServer(new Api(j), repoPath("web"));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const port = (server.address() as { port: number }).port;
   try {
     assert.equal((await http(port, "GET", "/api/state", undefined, { Host: "evil.example:" + port })).status, 403);
     assert.equal((await http(port, "POST", "/api/turn", { text: "hi" })).status, 403);
-    const h = { "X-Inkwell": "1" };
+    const h = { "X-Nib": "1" };
     const t = await http(port, "POST", "/api/turn", { text: "I keep thinking about the barn roof." }, h);
     assert.equal(t.status, 200);
     assert.ok(t.json.reply.length > 0);
@@ -100,7 +100,7 @@ test("server: localhost only, X-Inkwell required on POST, turn/save/map/export o
     assert.ok(Array.isArray((await http(port, "GET", "/api/map")).json.top_concepts));
     assert.match((await http(port, "GET", "/api/export?format=md")).json.text, /barn roof/);
     const page = await http(port, "GET", "/");
-    assert.match(String(page.json), /<title>Inkwell<\/title>/);
+    assert.match(String(page.json), /<title>Nib<\/title>/);
     assert.equal((await http(port, "GET", "/../../etc/passwd")).status, 404);
   } finally {
     server.close();

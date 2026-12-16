@@ -3,5 +3,5 @@
 version = 3
 
 [[package]]
-name = "inkwell"
+name = "nib-journal"
 version = "1.0.0"

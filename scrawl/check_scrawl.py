@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 #!/usr/bin/env python3
-"""Compile, round-trip and run Inkwell's SCRAWL programs on the real rosetta 1.4.0 VM.
+"""Compile, round-trip and run Nib's SCRAWL programs on the real rosetta 1.4.0 VM.
 
-  python3 scrawl/check_scrawl.py [--rust rust/target/release/inkwell-rs] [--ts ts/src/node/cli.ts] [--write-frames] [--json]
+  python3 scrawl/check_scrawl.py [--rust rust/target/release/nib-rs] [--ts ts/src/node/cli.ts] [--write-frames] [--json]
 
 1. Every program: 'rosetta check' (no notes), compile to frames/<name>.syn, decompile and recompile
    (bytes must be identical), the committed frame must match, and the sample input in the file must
    give its documented yields.
 2. Every case in each program's domain (boundaries plus seeded random cases) is run on the VM and
-   compared with python/inkwell/policy.py and, with --rust / --ts, with 'inkwell-rs policy-table' and
+   compared with python/nib/policy.py and, with --rust / --ts, with 'nib-rs policy-table' and
    'node ts/src/node/cli.ts policy-table'.
 Exits 1 on any mismatch, 2 if rosetta is missing.
 """
@@ -34,7 +34,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "python"))
 sys.path.insert(0, str(HERE))
 
-from inkwell import policy as P  # noqa: E402
+from nib import policy as P  # noqa: E402
 from scrawl_vm import PROGRAMS, VM, RosettaMissingError, run, yielded  # noqa: E402
 
 SAMPLES = {"cadence_classifier.scrawl": [1], "fatigue_guard.scrawl": [1], "move_policy.scrawl": [2],
@@ -126,7 +126,7 @@ def rust_table(binary: str | list[str], domains: dict[str, list[tuple[int, ...]]
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--rust", help="inkwell-rs binary for the three-way table check")
+    ap.add_argument("--rust", help="nib-rs binary for the three-way table check")
     ap.add_argument("--ts", help="ts/src/node/cli.ts (run with node) for the four-way table check")
     ap.add_argument("--write-frames", action="store_true")
     ap.add_argument("--json", action="store_true")

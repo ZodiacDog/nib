@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """The SCRAWL edition on the real rosetta VM (skipped when rosetta is not installed)."""
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scrawl"))
 
-from inkwell import policy as P  # noqa: E402
-from inkwell.cli import replay_script  # noqa: E402
-from inkwell.library import Library  # noqa: E402
+from nib import policy as P  # noqa: E402
+from nib.cli import replay_script  # noqa: E402
+from nib.library import Library  # noqa: E402
 from scrawl_vm import VM, RosettaMissingError, render_inputs  # noqa: E402
 
 
@@ -47,7 +47,7 @@ def test_programs_match_python_on_samples(vm: VM) -> None:
 
 
 def test_scrawl_edition_replays_a_session_identically(vm: VM, lib: Library) -> None:
-    from inkwell_scrawl import ScrawlDecider
+    from nib_scrawl import ScrawlDecider
 
     script = json.loads((ROOT / "parity" / "sessions" / "cadence_states.json").read_text(encoding="utf-8"))
     got = json.loads(json.dumps(replay_script(lib, script, ScrawlDecider(vm)), ensure_ascii=False))

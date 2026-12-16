@@ -77,7 +77,7 @@ test("Open: recent words count double, and an old thread comes back only when re
 test("journal: /window is saved as an event, replayed on open, and kept as the default for new sessions", () => {
   const home = tempHome();
   const store = new FileStore(home);
-  const j = new Journal(lib, store, "inkwell-ts");
+  const j = new Journal(lib, store, "nib-ts");
   assert.equal(j.session.window, "1000");
   for (let i = 0; i < 30; i++) j.turn("Entry " + i + ": the barn, the fence and the orchard all need attention before the first frost.");
   j.setWindow("300");
@@ -86,7 +86,7 @@ test("journal: /window is saved as an event, replayed on open, and kept as the d
   const data = JSON.parse(readFileSync(join(home, "sessions", j.id + ".json"), "utf8"));
   assert.equal(data.start_window, "1000");
   assert.equal(data.window, "300");
-  const k = new Journal(lib, store, "inkwell-ts");
+  const k = new Journal(lib, store, "nib-ts");
   assert.equal(k.session.window, "300");
   k.open(j.id);
   assert.deepStrictEqual(k.session.turns.map((t) => t.reply), j.session.turns.map((t) => t.reply));
@@ -94,16 +94,16 @@ test("journal: /window is saved as an event, replayed on open, and kept as the d
   const api = new Api(k);
   assert.deepStrictEqual(api.post("/api/window", { window: "open" }), { window: "open" });
   assert.throws(() => api.post("/api/window", { window: "9" }), /unknown context window/);
-  assert.match(JSON.stringify(api.get("/api/state")), /How far back Inkwell looks/);
+  assert.match(JSON.stringify(api.get("/api/state")), /How far back Nib looks/);
 });
 
 test("CLI: /window and settings context_window", () => {
   const home = tempHome();
   const cli = repoPath("ts/src/node/cli.ts");
-  const run = (args: string[], input = "") => spawnSync(process.execPath, [cli, ...args], { input, encoding: "utf8", cwd: home, env: { ...process.env, INKWELL_HOME: home } });
+  const run = (args: string[], input = "") => spawnSync(process.execPath, [cli, ...args], { input, encoding: "utf8", cwd: home, env: { ...process.env, NIB_HOME: home } });
   const r = run([], "A first line about the creek.\n/window\n/window 300\n/settings\n/quit\n");
   assert.match(r.stdout, /Usage: \/window 300\|1000\|open/);
-  assert.match(r.stdout, /Inkwell now looks at 300 words\./);
+  assert.match(r.stdout, /Nib now looks at 300 words\./);
   assert.match(r.stdout, /\[ 300\] context_window/);
   assert.match(run(["settings", "context_window", "open"]).stdout, /\[open\] context_window/);
   assert.equal(run(["settings", "context_window", "12"]).status, 2);

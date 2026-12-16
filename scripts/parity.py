@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 #!/usr/bin/env python3
 """The cross-language parity suite: Python, Rust, TypeScript and the SCRAWL edition must agree.
 
-  python3 scripts/parity.py [--rust rust/target/release/inkwell-rs] [--skip-scrawl] [--json]
+  python3 scripts/parity.py [--rust rust/target/release/nib-rs] [--skip-scrawl] [--json]
 
 Three checks, each across every build that is available:
   1. replay  - every script in parity/sessions is replayed by each build and must equal parity/golden
@@ -31,9 +31,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-PY = [sys.executable, "-m", "inkwell"]
+PY = [sys.executable, "-m", "nib"]
 TS = ["node", str(ROOT / "ts" / "src" / "node" / "cli.ts")]
-SCRAWL = [sys.executable, str(ROOT / "scrawl" / "inkwell_scrawl.py")]
+SCRAWL = [sys.executable, str(ROOT / "scrawl" / "nib_scrawl.py")]
 LINES = [
     "I keep starting the garden plan and then stalling on the fence line.",
     "/window 300",
@@ -52,7 +52,7 @@ def env(home: Path | None = None) -> dict[str, str]:
     e = dict(os.environ)
     e["PYTHONPATH"] = str(ROOT / "python") + os.pathsep + e.get("PYTHONPATH", "")
     if home is not None:
-        e["INKWELL_HOME"] = str(home)
+        e["NIB_HOME"] = str(home)
     return e
 
 
@@ -96,7 +96,7 @@ def check_interop(builds: dict[str, list[str]]) -> dict[str, Any]:
     res: dict[str, Any] = {}
     stdin = "\n".join(LINES) + "\n"
     for writer, wcmd in builds.items():
-        home = Path(tempfile.mkdtemp(prefix=f"inkwell-parity-{writer}-"))
+        home = Path(tempfile.mkdtemp(prefix=f"nib-parity-{writer}-"))
         try:
             run([*wcmd, "new"], home=home, stdin=stdin)
             files = sorted((home / "sessions").glob("*.json"))
@@ -124,7 +124,7 @@ def check_interop(builds: dict[str, list[str]]) -> dict[str, Any]:
 
 def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--rust", default=str(ROOT / "rust" / "target" / "release" / "inkwell-rs"))
+    ap.add_argument("--rust", default=str(ROOT / "rust" / "target" / "release" / "nib-rs"))
     ap.add_argument("--skip-scrawl", action="store_true", help="skip the SCRAWL replay and VM tables")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)

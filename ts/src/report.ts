@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 // Stage 5: the Reflection Map, opt-in analytics, and Markdown / CSV exports. Integer arithmetic only.
 
 import { windowLabel } from "./window.ts";
@@ -111,7 +111,7 @@ export function familiesCsv(fams: Array<Record<string, unknown>>): string {
 }
 
 export function markdown(s: Session, sessionId: string, created: string): string {
-  const out = [`# Inkwell journal - ${sessionId}`, "", `Started: ${created}`, "", `> **Inkwell:** ${s.opener}`, ""];
+  const out = [`# Nib journal - ${sessionId}`, "", `Started: ${created}`, "", `> **Nib:** ${s.opener}`, ""];
   let ti = 0;
   for (const e of s.events) {
     if (e.type === "mode") {
@@ -123,7 +123,7 @@ export function markdown(s: Session, sessionId: string, created: string): string
       continue;
     }
     const turn = s.turns[ti++];
-    out.push(`**You:** ${turn.text}`, "", `> **Inkwell:** ${turn.reply}`, "");
+    out.push(`**You:** ${turn.text}`, "", `> **Nib:** ${turn.reply}`, "");
   }
   const m = reflectionMap(s);
   out.push("---", "", "## Reflection Map", "", "Drawn only from what you wrote.", "");

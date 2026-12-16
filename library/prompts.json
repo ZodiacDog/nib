@@ -1,7 +1,7 @@
 {
-  "format": "inkwell-library/1",
+  "format": "nib-library/1",
   "version": "1.0.0",
-  "note": "Shared by the Python, Rust, SCRAWL-host and TypeScript builds of Inkwell. Edit freely; keep the slot names {concept} {reflected} {question} {thread} {hedge} {absolute} {tension} {cause}. Templates with {question} are used only, and always, for a REFLECT_PHRASE reply to an entry that asks a question.",
+  "note": "Shared by the Python, Rust, SCRAWL-host and TypeScript builds of Nib. Edit freely; keep the slot names {concept} {reflected} {question} {thread} {hedge} {absolute} {tension} {cause}. Templates with {question} are used only, and always, for a REFLECT_PHRASE reply to an entry that asks a question.",
   "families": [
     {
       "id": 0,

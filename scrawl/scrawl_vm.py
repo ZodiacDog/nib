@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
-"""Run Inkwell's SCRAWL decision programs on the real rosetta 1.4.0 VM.
+# Nib · contributor: Korg (AI assistant)
+"""Run Nib's SCRAWL decision programs on the real rosetta 1.4.0 VM.
 
 The host renders the program's '# @inputs-begin' block with compare-and-swap lines (SCRAWL has
 no immediate load), runs 'rosetta run', and reads the 'yielded: [...]' line.

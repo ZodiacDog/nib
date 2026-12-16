@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════
-# Inkwell · template_pick.scrawl - which template: r mod n (SPEC section 6) · SCRAWL (ROSETTA v1.4.0)
+# Nib · template_pick.scrawl - which template: r mod n (SPEC section 6) · SCRAWL (ROSETTA v1.4.0)
 #
 # Inputs: R1 = r, the low 8 bits of fnv1a32("seed:turn:family")
 #         R2 = n, how many fitting, unused templates there are (1 or more)
@@ -12,7 +12,7 @@
 # so 'if R0: goto L else: goto L' is an unconditional jump. R9 takes
 # the compare-and-swap results; R100 and up are scratch registers.
 # scrawl/check_scrawl.py runs this on the rosetta 1.4.0 VM and checks it
-# against python/inkwell/policy.py and rust/src/policy.rs.
+# against python/nib/policy.py and rust/src/policy.rs.
 #
 # Author: Michael L. McKnight (ML) · ML Innovations Research Lab
 # Contributor: Korg (AI assistant) · MIT License

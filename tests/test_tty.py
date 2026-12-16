@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """The raw-terminal reader, driven through a real pseudo-terminal."""
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import pytest
 
 pty = pytest.importorskip("pty")
 
-from inkwell import cli  # noqa: E402
+from nib import cli  # noqa: E402
 
 
 class FakeStdin(io.StringIO):

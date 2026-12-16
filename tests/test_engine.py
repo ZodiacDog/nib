@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 from __future__ import annotations
 
 import json
 from pathlib import Path
 
 import pytest
-from inkwell import policy as P
-from inkwell import report
-from inkwell.cli import replay_script
-from inkwell.engine import Session, capitalize_first, clean_signals, polish
-from inkwell.library import Library, LibraryError
+from nib import policy as P
+from nib import report
+from nib.cli import replay_script
+from nib.engine import Session, capitalize_first, clean_signals, polish
+from nib.library import Library, LibraryError
 
 ROOT = Path(__file__).resolve().parent.parent
 SESSIONS = sorted((ROOT / "parity" / "sessions").glob("*.json"))
@@ -154,7 +154,7 @@ def test_markdown(lib: Library) -> None:
     s.set_mode("feynman")
     s.turn("x" * 300 + ". Maybe not.")
     md = report.markdown(s, "2026-12-13-000000-abcd", "2026-12-13T12:00:00-0600")
-    assert "# Inkwell journal" in md and "Switched to Feynman mode" in md and "## Reflection Map" in md
+    assert "# Nib journal" in md and "Switched to Feynman mode" in md and "## Reflection Map" in md
     assert "**You:** I think I always worry. Do I?" in md
     m = report.reflection_map(s)
     assert "Do I" in m["questions_you_asked"]

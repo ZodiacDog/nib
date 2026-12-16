@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 //! Integration tests: golden parity with the Python build, save-anytime and resume, privacy defaults,
 //! the web routes over a real socket, and the CLI binary.
 
-use inkwell::app::Journal;
-use inkwell::engine::{capitalize_first, clean_signals, polish, Session};
-use inkwell::json::Json;
-use inkwell::library::Library;
-use inkwell::{replay_script, report, storage, web};
+use nib::app::Journal;
+use nib::engine::{capitalize_first, clean_signals, polish, Session};
+use nib::json::Json;
+use nib::library::Library;
+use nib::{replay_script, report, storage, web};
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
@@ -28,10 +28,10 @@ fn lib() -> Library {
 }
 
 fn temp_home(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("inkwell-rs-test-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("nib-rs-test-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    std::env::set_var("INKWELL_HOME", &dir);
+    std::env::set_var("NIB_HOME", &dir);
     dir
 }
 
@@ -230,7 +230,7 @@ fn web_routes_and_socket() {
         web::route(&mut j, "POST", "/api/turn", h, 9, None, "{}").code,
         403
     );
-    assert!(r(&mut j, "GET", "/", "").body.contains("Inkwell"));
+    assert!(r(&mut j, "GET", "/", "").body.contains("Nib"));
     assert_eq!(r(&mut j, "GET", "/ui.js", "").code, 200);
     assert_eq!(r(&mut j, "GET", "/style.css", "").code, 200);
     assert_eq!(r(&mut j, "GET", "/nope", "").code, 404);
@@ -290,7 +290,7 @@ fn web_routes_and_socket() {
         .contains("Reflection Map"));
     assert!(r(&mut j, "GET", "/api/export?format=json", "")
         .body
-        .contains("inkwell-session/1"));
+        .contains("nib-session/1"));
     assert_eq!(r(&mut j, "GET", "/api/export?format=pdf", "").code, 400);
     assert!(r(&mut j, "GET", "/api/map", "")
         .body
@@ -330,21 +330,21 @@ fn web_routes_and_socket() {
     });
     std::thread::sleep(std::time::Duration::from_millis(300));
     let body = r#"{"text": "Hello from a real socket."}"#;
-    let resp = http(port, &format!("POST /api/turn HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Inkwell: 1\r\nContent-Length: {}\r\n\r\n{body}", body.len()));
+    let resp = http(port, &format!("POST /api/turn HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Nib: 1\r\nContent-Length: {}\r\n\r\n{body}", body.len()));
     assert!(resp.starts_with("HTTP/1.1 200") && resp.contains("reply"));
     assert!(http(
         port,
         &format!("GET / HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n")
     )
-    .contains("<title>Inkwell</title>"));
-    assert!(http(port, &format!("POST /api/turn HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Inkwell: 1\r\nContent-Length: 9999999\r\n\r\n")).starts_with("HTTP/1.1 413"));
+    .contains("<title>Nib</title>"));
+    assert!(http(port, &format!("POST /api/turn HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Nib: 1\r\nContent-Length: 9999999\r\n\r\n")).starts_with("HTTP/1.1 413"));
     assert_eq!(server.join().unwrap(), 1);
 }
 
 fn cli(home: &PathBuf, args: &[&str], input: &str) -> (i32, String) {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_inkwell-rs"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_nib-rs"))
         .args(args)
-        .env("INKWELL_HOME", home)
+        .env("NIB_HOME", home)
         .current_dir(home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -428,12 +428,12 @@ fn cli_binary() {
         &["new"],
         "Latency only in this terminal build.\n/quit\nn\n",
     );
-    assert!(out.contains("what Inkwell noticed"));
+    assert!(out.contains("what Nib noticed"));
     let (code, _) = cli(&home, &["bogus"], "");
     assert_eq!(code, 1);
     let (code, out) = cli(&home, &["--version"], "");
     assert_eq!(code, 0);
-    assert!(out.starts_with("inkwell-rs 1."));
+    assert!(out.starts_with("nib-rs 1."));
 }
 
 /// From scratch: turn j is in view when the words after it (through the last turn) are fewer than span.
@@ -455,7 +455,7 @@ fn brute_view(
 
 #[test]
 fn context_window_incremental_view_matches_from_scratch() {
-    use inkwell::window::ContextView;
+    use nib::window::ContextView;
     let words = [
         "barn",
         "fence",
@@ -565,7 +565,7 @@ fn context_window_limits_the_engine_not_the_journal() {
     );
     assert!(web::route(&mut j, "GET", "/api/state", h, 9, None, "")
         .body
-        .contains("How far back Inkwell looks"));
+        .contains("How far back Nib looks"));
     let home = temp_home("window-cli");
     let (code, out) = cli(
         &home,
@@ -574,7 +574,7 @@ fn context_window_limits_the_engine_not_the_journal() {
     );
     assert_eq!(code, 0);
     assert!(out.contains("Usage: /window 300|1000|open"));
-    assert!(out.contains("Inkwell now looks at 300 words."));
+    assert!(out.contains("Nib now looks at 300 words."));
     assert!(out.contains("[ 300] context_window"));
     let (_, out) = cli(&home, &["settings", "context_window", "open"], "");
     assert!(out.contains("[open] context_window"));
@@ -589,9 +589,141 @@ fn open_rejects_a_session_id_that_is_not_a_plain_name() {
     let bad = home.join("crafted.json");
     std::fs::write(
         &bad,
-        r#"{"format": "inkwell-session/1", "id": "../../evil", "seed": 1, "events": []}"#,
+        r#"{"format": "nib-session/1", "id": "../../evil", "seed": 1, "events": []}"#,
     )
     .unwrap();
     let mut j = Journal::new(lib(), storage::Settings::default());
     assert!(j.open(bad.to_str().unwrap()).is_err());
+}
+
+fn copy_tree(from: &PathBuf, to: &PathBuf) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        if e.file_type().unwrap().is_dir() {
+            copy_tree(&e.path(), &to.join(e.file_name()));
+        } else {
+            std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
+        }
+    }
+}
+
+fn cli_env(user: &PathBuf, args: &[&str], input: &str) -> (i32, String) {
+    let mut child = Command::new(env!("CARGO_BIN_EXE_nib-rs"))
+        .args(args)
+        .env("HOME", user)
+        .env_remove("NIB_HOME")
+        .env_remove("INKWELL_HOME")
+        .current_dir(user)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    (
+        out.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+    )
+}
+
+#[test]
+fn old_inkwell_saves_carry_over_after_the_rename() {
+    let _g = ENV.lock().unwrap();
+    let scratch = temp_home("migrate-src");
+    let (code, _) = cli(&scratch, &[], "A paper boat floats down the stream.\nThe stream is quiet today.\n/set analytics_mode on\n/quit\n");
+    assert_eq!(code, 0);
+    let mut stack = vec![scratch.clone()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().map(|x| x == "json").unwrap_or(false) {
+                let t = std::fs::read_to_string(&p).unwrap();
+                let t = t
+                    .replace("\"nib-session/1\"", "\"inkwell-session/1\"")
+                    .replace("\"nib-analytics/1\"", "\"inkwell-analytics/1\"")
+                    .replace("nib-rust", "inkwell-rust");
+                std::fs::write(&p, t).unwrap();
+            }
+        }
+    }
+    let id = std::fs::read_dir(scratch.join("sessions"))
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .trim_end_matches(".json")
+        .to_string();
+    let user =
+        std::env::temp_dir().join(format!("nib-rs-test-{}-migrate-user", std::process::id()));
+    let _ = std::fs::remove_dir_all(&user);
+    copy_tree(&scratch, &user.join(".inkwell"));
+    assert!(std::fs::read_to_string(
+        user.join(".inkwell")
+            .join("sessions")
+            .join(format!("{id}.json"))
+    )
+    .unwrap()
+    .contains("inkwell-session/1"));
+
+    let (code, out) = cli_env(&user, &["list"], "");
+    assert_eq!(code, 0);
+    assert!(out.contains(&id), "{out}");
+    assert!(
+        user.join(".nib")
+            .join("sessions")
+            .join(format!("{id}.json"))
+            .is_file(),
+        "copied to ~/.nib"
+    );
+    assert!(
+        user.join(".inkwell")
+            .join("sessions")
+            .join(format!("{id}.json"))
+            .is_file(),
+        "old folder left as it was"
+    );
+
+    let (code, out) = cli_env(
+        &user,
+        &["open", &id],
+        "The boat drifts past the old willow tree.\n/quit\n",
+    );
+    assert_eq!(code, 0);
+    assert!(out.contains("Welcome back"), "{out}");
+    let saved = std::fs::read_to_string(
+        user.join(".nib")
+            .join("sessions")
+            .join(format!("{id}.json")),
+    )
+    .unwrap();
+    assert!(saved.contains("nib-session/1"));
+    assert_eq!(
+        saved.matches("\"type\": \"turn\"").count() + saved.matches("\"type\":\"turn\"").count(),
+        3,
+        "{saved}"
+    );
+
+    // an existing ~/.nib is never overwritten
+    let user2 =
+        std::env::temp_dir().join(format!("nib-rs-test-{}-migrate-user2", std::process::id()));
+    let _ = std::fs::remove_dir_all(&user2);
+    copy_tree(&scratch, &user2.join(".inkwell"));
+    std::fs::create_dir_all(user2.join(".nib")).unwrap();
+    std::fs::write(user2.join(".nib").join("marker"), "keep").unwrap();
+    cli_env(&user2, &["list"], "");
+    assert_eq!(
+        std::fs::read_to_string(user2.join(".nib").join("marker")).unwrap(),
+        "keep"
+    );
+    assert!(!user2.join(".nib").join("sessions").exists());
 }

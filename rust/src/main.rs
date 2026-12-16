@@ -1,28 +1,28 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
-//! inkwell-rs: the Inkwell command line (interactive journal, serve, open, list, replay, export).
+// Nib · contributor: Korg (AI assistant)
+//! nib-rs: the Nib command line (interactive journal, serve, open, list, replay, export).
 
-use inkwell::app::Journal;
-use inkwell::engine::Signals;
-use inkwell::json::Json;
-use inkwell::library::{mode_name, Library};
-use inkwell::{policy as p, report, storage, web};
+use nib::app::Journal;
+use nib::engine::Signals;
+use nib::json::Json;
+use nib::library::{mode_name, Library};
+use nib::{policy as p, report, storage, web};
 use std::io::{BufRead, IsTerminal, Write};
 use std::time::Instant;
 
-const HELP: &str = "Just write, and press Enter. Inkwell asks back. Commands:
+const HELP: &str = "Just write, and press Enter. Nib asks back. Commands:
   /save            save now (your session keeps going)
   /mode NAME       switch listening mode: mirror, feynman or flesh_out
   /map             your Reflection Map: what you kept coming back to
   /settings        see settings;  /set NAME on|off  to change one
-  /window 300|1000|open   how far back Inkwell looks (your journal keeps everything)
+  /window 300|1000|open   how far back Nib looks (your journal keeps everything)
   /analytics       session insights (when 'Keep session insights' is on)
   /export md|json  write this session to a file in the current folder
   /new             start a fresh session
   /help            this help;  /quit  save and leave";
 
-const USAGE: &str = "usage: inkwell-rs [--library PATH] [new [--mode M] | open SESSION | list | serve [--port N] [--max-requests N] |
+const USAGE: &str = "usage: nib-rs [--library PATH] [new [--mode M] | open SESSION | list | serve [--port N] [--max-requests N] |
                    replay SCRIPT | policy-table | export SESSION [--format md|json] | analytics [--csv] | settings [NAME on|off | context_window 300|1000|open] | library]";
 
 /// Ctrl+C sets a flag instead of killing the process, so the journal can leave the way /quit does.
@@ -220,11 +220,11 @@ fn print_settings(settings: &storage::Settings, window: &str) {
     );
 }
 
-fn badge_line(j: &Journal, t: &inkwell::engine::Turn) {
+fn badge_line(j: &Journal, t: &nib::engine::Turn) {
     let b = j.badge(t);
     if b != Json::Null {
         println!(
-            "  (what Inkwell noticed: {}s before you finished, {} long pauses, length {}% of usual -> {}; this terminal build measures latency only)",
+            "  (what Nib noticed: {}s before you finished, {} long pauses, length {}% of usual -> {}; this terminal build measures latency only)",
             int(&b, "pause_before_start_ms") / 1000,
             int(&b, "burst_pause_count"),
             int(&b, "length_vs_usual_pct"),
@@ -255,11 +255,11 @@ fn interactive(j: &mut Journal, opener: &str, first_line: Option<String>) -> Res
         "saved when you type /save"
     };
     println!(
-        "Inkwell {} - {} mode. Your entry is {saved}. /help for commands.\n",
-        inkwell::VERSION,
+        "Nib {} - {} mode. Your entry is {saved}. /help for commands.\n",
+        nib::VERSION,
         mode_name(&j.session.mode)
     );
-    println!("Inkwell: {opener}\n");
+    println!("Nib: {opener}\n");
     interrupt::install();
     loop {
         let started = Instant::now();
@@ -320,7 +320,7 @@ fn interactive(j: &mut Journal, opener: &str, first_line: Option<String>) -> Res
                         continue;
                     }
                     let o = j.set_mode(&m)?;
-                    println!("{} mode.\nInkwell: {o}\n", mode_name(&m));
+                    println!("{} mode.\nNib: {o}\n", mode_name(&m));
                 }
                 "map" => print_map(j),
                 "settings" => {
@@ -341,7 +341,7 @@ fn interactive(j: &mut Journal, opener: &str, first_line: Option<String>) -> Res
                 }
                 "window" => {
                     let w = args.first().map(|a| a.to_lowercase()).unwrap_or_default();
-                    if !inkwell::window::WINDOWS.contains(&w.as_str()) {
+                    if !nib::window::WINDOWS.contains(&w.as_str()) {
                         println!(
                             "Context window is {}. {}\nUsage: /window 300|1000|open\n",
                             j.session.window,
@@ -351,8 +351,8 @@ fn interactive(j: &mut Journal, opener: &str, first_line: Option<String>) -> Res
                     }
                     j.set_window(&w)?;
                     println!(
-                        "Inkwell now looks at {}. Your journal still keeps every word.\n",
-                        inkwell::window::window_label(&j.session.window)
+                        "Nib now looks at {}. Your journal still keeps every word.\n",
+                        nib::window::window_label(&j.session.window)
                     );
                 }
                 "analytics" => print_analytics(j),
@@ -360,11 +360,11 @@ fn interactive(j: &mut Journal, opener: &str, first_line: Option<String>) -> Res
                     let fmt = args.first().copied().unwrap_or("md");
                     let (name, body) = if fmt == "md" {
                         (
-                            format!("inkwell-{}.md", j.id),
+                            format!("nib-{}.md", j.id),
                             report::markdown(&j.session, &j.id, &j.created),
                         )
                     } else {
-                        (format!("inkwell-{}.json", j.id), j.to_json().to_pretty())
+                        (format!("nib-{}.json", j.id), j.to_json().to_pretty())
                     };
                     std::fs::write(&name, body + "\n").map_err(|e| e.to_string())?; // code-cleaner: ignore[RS-TAINT-PATH] reviewed: j.id is checked against [0-9a-z-] in Journal::open / new
                     println!("Wrote {name}\n");
@@ -374,7 +374,7 @@ fn interactive(j: &mut Journal, opener: &str, first_line: Option<String>) -> Res
                         j.close(true)?;
                     }
                     let mode = j.session.mode.clone();
-                    println!("Inkwell: {}\n", j.start(&mode, None)?);
+                    println!("Nib: {}\n", j.start(&mode, None)?);
                 }
                 _ => println!("Unknown command. /help lists them.\n"),
             }
@@ -382,7 +382,7 @@ fn interactive(j: &mut Journal, opener: &str, first_line: Option<String>) -> Res
         }
         let t = j.turn(text, signals)?;
         badge_line(j, &t);
-        println!("Inkwell: {}\n", t.reply);
+        println!("Nib: {}\n", t.reply);
     }
 }
 
@@ -394,11 +394,11 @@ fn run(args: Vec<String>) -> Result<i32, String> {
         match a.as_str() {
             "--library" => library = Some(it.next().ok_or("--library needs a path")?),
             "--version" | "-V" => {
-                println!("inkwell-rs {}", inkwell::VERSION);
+                println!("nib-rs {}", nib::VERSION);
                 return Ok(0);
             }
             "--help" | "-h" => {
-                println!("Inkwell: a journal that asks back.\n{USAGE}");
+                println!("Nib: a journal that asks back.\n{USAGE}");
                 return Ok(0);
             }
             _ => rest.push(a),
@@ -417,7 +417,7 @@ fn run(args: Vec<String>) -> Result<i32, String> {
             let path = rest.get(1).ok_or("replay needs a script path")?;
             let script =
                 Json::parse(&std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?)?;
-            println!("{}", inkwell::replay_script(&lib, &script)?.to_compact());
+            println!("{}", nib::replay_script(&lib, &script)?.to_compact());
             Ok(0)
         }
         "policy-table" => {
@@ -572,11 +572,9 @@ fn run(args: Vec<String>) -> Result<i32, String> {
                 let value = rest.get(2).map(String::as_str);
                 if name == "context_window" {
                     match value {
-                        Some(w) if inkwell::window::WINDOWS.contains(&w) => {
-                            storage::save_window(w)?
-                        }
+                        Some(w) if nib::window::WINDOWS.contains(&w) => storage::save_window(w)?,
                         _ => {
-                            println!("Usage: inkwell-rs settings context_window 300|1000|open");
+                            println!("Usage: nib-rs settings context_window 300|1000|open");
                             return Ok(2);
                         }
                     }
@@ -584,7 +582,7 @@ fn run(args: Vec<String>) -> Result<i32, String> {
                     if !storage::SETTING_KEYS.contains(&name.as_str())
                         || !matches!(value, Some("on") | Some("off"))
                     {
-                        println!("Usage: inkwell-rs settings NAME on|off   or   inkwell-rs settings context_window 300|1000|open");
+                        println!("Usage: nib-rs settings NAME on|off   or   nib-rs settings context_window 300|1000|open");
                         return Ok(2);
                     }
                     s.set(name, value == Some("on"))?;
@@ -646,7 +644,7 @@ fn main() {
     match run(std::env::args().skip(1).collect()) {
         Ok(code) => std::process::exit(code),
         Err(e) => {
-            eprintln!("inkwell-rs: {e}");
+            eprintln!("nib-rs: {e}");
             std::process::exit(1);
         }
     }

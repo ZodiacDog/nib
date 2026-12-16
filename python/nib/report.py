@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """Stage 5: the Reflection Map, opt-in analytics, and Markdown / CSV exports.
 
 Everything here is computed from the user's own words and the aggregate turn numbers.
@@ -125,8 +125,8 @@ def window_label(window: str) -> str:
 
 def markdown(session: Session, session_id: str, created: str) -> str:
     from .library import MODE_NAMES
-    out = [f"# Inkwell journal - {session_id}", "", f"Started: {created}", "",
-           f"> **Inkwell:** {session.opener}", ""]
+    out = [f"# Nib journal - {session_id}", "", f"Started: {created}", "",
+           f"> **Nib:** {session.opener}", ""]
     mode = session.start_mode
     ti = 0
     for e in session.events:
@@ -139,7 +139,7 @@ def markdown(session: Session, session_id: str, created: str) -> str:
             continue
         turn = session.turns[ti]
         ti += 1
-        out += [f"**You:** {turn.text}", "", f"> **Inkwell:** {turn.reply}", ""]
+        out += [f"**You:** {turn.text}", "", f"> **Nib:** {turn.reply}", ""]
     m = reflection_map(session)
     out += ["---", "", "## Reflection Map", "", "Drawn only from what you wrote.", ""]
 

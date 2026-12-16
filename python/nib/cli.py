@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
-"""The Inkwell command line: an interactive journal, plus serve / open / list / replay / export."""
+# Nib · contributor: Korg (AI assistant)
+"""The Nib command line: an interactive journal, plus serve / open / list / replay / export."""
 
 from __future__ import annotations
 
@@ -20,12 +20,12 @@ from .engine import Session
 from .library import MODE_NAMES, Library
 from .text import tokenize
 
-HELP = """Just write, and press Enter. Inkwell asks back. Commands:
+HELP = """Just write, and press Enter. Nib asks back. Commands:
   /save            save now (your session keeps going)
   /mode NAME       switch listening mode: mirror, feynman or flesh_out
   /map             your Reflection Map: what you kept coming back to
   /settings        see settings;  /set NAME on|off  to change one
-  /window 300|1000|open   how far back Inkwell looks (your journal keeps everything)
+  /window 300|1000|open   how far back Nib looks (your journal keeps everything)
   /analytics       session insights (when 'Keep session insights' is on)
   /export md|json  write this session to a file in the current folder
   /new             start a fresh session
@@ -134,7 +134,7 @@ def print_analytics(journal: Journal) -> None:
               f"stalls {f['stall_rate_pct']}%")
     store = storage.load_analytics_store()
     if store["sessions"]:
-        print(f"Saved insights cover {len(store['sessions'])} session(s); export with: inkwell analytics --csv")
+        print(f"Saved insights cover {len(store['sessions'])} session(s); export with: nib analytics --csv")
     print()
 
 
@@ -151,7 +151,7 @@ def print_settings(journal: Journal) -> None:
 def show_badge(journal: Journal, turn: Any) -> None:
     b = journal.badge(turn)
     if b:
-        print(f"  (what Inkwell noticed: {b['pause_before_start_ms'] // 1000}s before you started, "
+        print(f"  (what Nib noticed: {b['pause_before_start_ms'] // 1000}s before you started, "
               f"{b['typing_wpm']} wpm, {b['edit_ratio_pct']}% corrections, {b['burst_pause_count']} long pauses, "
               f"length {b['length_vs_usual_pct']}% of usual -> {b['state'].lower()})")
 
@@ -175,8 +175,8 @@ def resume_answer(answer: str) -> tuple[bool, str | None]:
 def interactive(journal: Journal, opener: str, first_line: str | None = None) -> int:
     read = make_reader(journal)
     where = "autosaved after every reply" if journal.settings.get("auto_save_journal") else "saved when you type /save"
-    print(f"Inkwell {__version__} - {MODE_NAMES[journal.session.mode]} mode. Your entry is {where}. /help for commands.\n")
-    print(f"Inkwell: {opener}\n")
+    print(f"Nib {__version__} - {MODE_NAMES[journal.session.mode]} mode. Your entry is {where}. /help for commands.\n")
+    print(f"Nib: {opener}\n")
     while True:
         try:
             if first_line is not None:
@@ -220,7 +220,7 @@ def interactive(journal: Journal, opener: str, first_line: str | None = None) ->
                     continue
                 mode = args[0].lower().replace("-", "_")
                 opener = journal.set_mode(mode)
-                print(f"{MODE_NAMES[mode]} mode.\nInkwell: {opener}\n")
+                print(f"{MODE_NAMES[mode]} mode.\nNib: {opener}\n")
             elif cmd == "/map":
                 print_map(journal)
             elif cmd == "/settings":
@@ -238,13 +238,13 @@ def interactive(journal: Journal, opener: str, first_line: str | None = None) ->
                           "Usage: /window 300|1000|open\n")
                     continue
                 journal.set_window(args[0].lower())
-                print(f"Inkwell now looks at {report.window_label(journal.session.window)}. "
+                print(f"Nib now looks at {report.window_label(journal.session.window)}. "
                       "Your journal still keeps every word.\n")
             elif cmd == "/analytics":
                 print_analytics(journal)
             elif cmd == "/export":
                 fmt = args[0] if args else "md"
-                name = f"inkwell-{journal.id}.{'md' if fmt == 'md' else 'json'}"
+                name = f"nib-{journal.id}.{'md' if fmt == 'md' else 'json'}"
                 body = (report.markdown(journal.session, journal.id, journal.created) if fmt == "md"
                         else json.dumps(journal.to_dict(), indent=2, ensure_ascii=False))
                 with open(name, "w", encoding="utf-8") as handle:
@@ -253,13 +253,13 @@ def interactive(journal: Journal, opener: str, first_line: str | None = None) ->
             elif cmd == "/new":
                 if journal.session.events:
                     journal.close(save=True)
-                print(f"Inkwell: {journal.new(journal.session.mode)}\n")
+                print(f"Nib: {journal.new(journal.session.mode)}\n")
             else:
                 print("Unknown command. /help lists them.\n")
             continue
         turn = journal.turn(text, signals)
         show_badge(journal, turn)
-        print(f"Inkwell: {turn.reply}\n")
+        print(f"Nib: {turn.reply}\n")
 
 
 def replay_script(lib: Library, script: dict[str, Any], decider: P.Decider | None = None) -> dict[str, Any]:
@@ -284,8 +284,8 @@ def replay_script(lib: Library, script: dict[str, Any], decider: P.Decider | Non
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="inkwell", description="Inkwell: a journal that asks back.")
-    ap.add_argument("--version", action="version", version=f"inkwell {__version__}")
+    ap = argparse.ArgumentParser(prog="nib", description="Nib: a journal that asks back.")
+    ap.add_argument("--version", action="version", version=f"nib {__version__}")
     ap.add_argument("--library", help="path to prompts.json (default: the bundled library)")
     sub = ap.add_subparsers(dest="cmd")
     p_new = sub.add_parser("new", help="start a fresh session")
@@ -350,12 +350,12 @@ def main(argv: list[str] | None = None) -> int:
         settings = storage.load_settings()
         if args.name == "context_window":
             if args.value not in storage.WINDOW_OPTIONS:
-                print("Usage: inkwell settings context_window 300|1000|open")
+                print("Usage: nib settings context_window 300|1000|open")
                 return 2
             storage.save_window(args.value)
         elif args.name:
             if args.name not in storage.DEFAULT_SETTINGS or args.value not in ("on", "off"):
-                print("Usage: inkwell settings NAME on|off   or   inkwell settings context_window 300|1000|open")
+                print("Usage: nib settings NAME on|off   or   nib settings context_window 300|1000|open")
                 return 2
             settings[args.name] = args.value == "on"
             storage.save_settings(settings)

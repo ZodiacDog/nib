@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-# Inkwell · contributor: Korg (AI assistant)
+# Nib · contributor: Korg (AI assistant)
 """Time a long scripted session per context window: python3 parity/bench_window.py [--python-path DIR] [TURNS]
 
 Prints the median milliseconds per turn over 3 runs for each window (or for an older engine without the
@@ -24,9 +24,9 @@ if args[:1] == ["--python-path"]:
 sys.path.insert(0, py)
 sys.path.insert(0, str(ROOT / "parity"))
 
-from inkwell.engine import Session  # noqa: E402
-from inkwell.library import Library  # noqa: E402
 from make_sessions import fuzz  # noqa: E402
+from nib.engine import Session  # noqa: E402
+from nib.library import Library  # noqa: E402
 
 turns = int(args[0]) if args else 2000
 script = fuzz(4242, turns, with_signals=True)

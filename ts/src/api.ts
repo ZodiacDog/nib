@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
-// Inkwell · contributor: Korg (AI assistant)
+// Nib · contributor: Korg (AI assistant)
 // The web journal's API without HTTP: the Node server and the no-install browser page both use it,
 // and it answers exactly like the Python and Rust servers (same paths, same JSON shapes).
 
