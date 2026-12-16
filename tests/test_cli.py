@@ -96,3 +96,13 @@ def test_cadence_latency_fallback(monkeypatch: pytest.MonkeyPatch, capsys: pytes
     feed(monkeypatch, ["Typing through a pipe, not a terminal, so only latency is known.", "/quit"])
     cli.main(["new"])
     assert "what Inkwell noticed" in capsys.readouterr().out
+
+
+def test_resume_answer_keeps_a_sentence_typed_at_the_question() -> None:
+    from inkwell.cli import resume_answer
+    assert resume_answer("") == (True, None)
+    assert resume_answer("Y") == (True, None)
+    assert resume_answer("yes") == (True, None)
+    assert resume_answer("n") == (False, None)
+    assert resume_answer(" No ") == (False, None)
+    assert resume_answer("And I keep putting off the repair.\n") == (True, "And I keep putting off the repair.")

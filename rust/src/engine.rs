@@ -10,7 +10,12 @@ use crate::text::{analyze, Analysis};
 use crate::window::{check_window, ContextView, DEFAULT_WINDOW};
 use std::collections::{HashMap, HashSet};
 
-pub const SIGNAL_KEYS: [&str; 4] = ["pause_before_start_ms", "typing_wpm", "edit_ratio_pct", "burst_pause_count"];
+pub const SIGNAL_KEYS: [&str; 4] = [
+    "pause_before_start_ms",
+    "typing_wpm",
+    "edit_ratio_pct",
+    "burst_pause_count",
+];
 
 /// The four aggregate cadence numbers, in SIGNAL_KEYS order.
 pub type Signals = [i64; 4];
@@ -33,13 +38,25 @@ pub fn clean_signals(raw: Option<&Json>) -> Option<Signals> {
 }
 
 pub fn signals_json(s: &Signals) -> Json {
-    Json::Obj(SIGNAL_KEYS.iter().zip(s.iter()).map(|(k, v)| (k.to_string(), Json::Int(*v))).collect())
+    Json::Obj(
+        SIGNAL_KEYS
+            .iter()
+            .zip(s.iter())
+            .map(|(k, v)| (k.to_string(), Json::Int(*v)))
+            .collect(),
+    )
 }
 
 pub fn polish(value: &str) -> String {
     value
         .split(' ')
-        .map(|w| if w == "i" || w.starts_with("i'") { format!("I{}", &w[1..]) } else { w.to_string() })
+        .map(|w| {
+            if w == "i" || w.starts_with("i'") {
+                format!("I{}", &w[1..])
+            } else {
+                w.to_string()
+            }
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
@@ -106,10 +123,17 @@ impl Session {
         Session::with_window(lib, seed, mode, DEFAULT_WINDOW)
     }
 
-    pub fn with_window(lib: Library, seed: u32, mode: &str, window: &str) -> Result<Session, String> {
+    pub fn with_window(
+        lib: Library,
+        seed: u32,
+        mode: &str,
+        window: &str,
+    ) -> Result<Session, String> {
         check_window(window)?;
         if !p::MODES.contains(&mode) {
-            return Err(format!("unknown mode '{mode}'; choose mirror, feynman or flesh_out"));
+            return Err(format!(
+                "unknown mode '{mode}'; choose mirror, feynman or flesh_out"
+            ));
         }
         let mut s = Session {
             lib,
@@ -135,17 +159,27 @@ impl Session {
 
     pub fn opener_for(&self, mode: &str) -> String {
         let options = &self.lib.openers[mode];
-        let h = p::fnv1a32(&format!("{}:opener:{}:{}", self.seed, mode, self.turns.len()));
+        let h = p::fnv1a32(&format!(
+            "{}:opener:{}:{}",
+            self.seed,
+            mode,
+            self.turns.len()
+        ));
         options[(h as usize) % options.len()].clone()
     }
 
     pub fn set_mode(&mut self, mode: &str) -> Result<String, String> {
         if !p::MODES.contains(&mode) {
-            return Err(format!("unknown mode '{mode}'; choose mirror, feynman or flesh_out"));
+            return Err(format!(
+                "unknown mode '{mode}'; choose mirror, feynman or flesh_out"
+            ));
         }
         if mode != self.mode {
             self.mode = mode.to_string();
-            self.events.push(Json::obj(vec![("type", Json::s("mode")), ("mode", Json::s(mode))]));
+            self.events.push(Json::obj(vec![
+                ("type", Json::s("mode")),
+                ("mode", Json::s(mode)),
+            ]));
         }
         Ok(self.opener_for(mode))
     }
@@ -159,9 +193,13 @@ impl Session {
         self.window = window.to_string();
         self.view = ContextView::new(window)?;
         for t in &self.turns {
-            self.view.add(&t.analysis.concepts, t.analysis.word_count as i64);
+            self.view
+                .add(&t.analysis.concepts, t.analysis.word_count as i64);
         }
-        self.events.push(Json::obj(vec![("type", Json::s("window")), ("window", Json::s(window))]));
+        self.events.push(Json::obj(vec![
+            ("type", Json::s("window")),
+            ("window", Json::s(window)),
+        ]));
         Ok(())
     }
 
@@ -177,7 +215,9 @@ impl Session {
             })
             .collect();
         rows.sort();
-        rows.into_iter().map(|(_, first, c, n, last)| (c, n, first, last)).collect()
+        rows.into_iter()
+            .map(|(_, first, c, n, last)| (c, n, first, last))
+            .collect()
     }
 
     fn dropped_thread(&self, current: &[String], t: i64) -> String {
@@ -206,9 +246,17 @@ impl Session {
         let a = analyze(text, &self.lib.lexicon);
         let mut prev = self.word_counts.clone();
         prev.sort_unstable();
-        let median = if prev.is_empty() { 0 } else { prev[(prev.len() - 1) / 2] };
+        let median = if prev.is_empty() {
+            0
+        } else {
+            prev[(prev.len() - 1) / 2]
+        };
         let wc = a.word_count as i64;
-        let length_pct = if median > 0 { p::cap(wc * 100 / median, p::CAP) } else { 100 };
+        let length_pct = if median > 0 {
+            p::cap(wc * 100 / median, p::CAP)
+        } else {
+            100
+        };
         let mut new = Vec::new();
         let mut revisit = Vec::new();
         for c in &a.concepts {
@@ -241,7 +289,16 @@ impl Session {
         let thread = self.dropped_thread(&a.concepts, t);
 
         let cad_in = match signals {
-            None => [0, 0, 0, 0, 0, length_pct, p::cap(wc, p::CAP), p::cap(median, p::CAP)],
+            None => [
+                0,
+                0,
+                0,
+                0,
+                0,
+                length_pct,
+                p::cap(wc, p::CAP),
+                p::cap(median, p::CAP),
+            ],
             Some(s) => [
                 1,
                 p::cap(s[0] / 1000, p::CAP),
@@ -253,10 +310,28 @@ impl Session {
                 p::cap(median, p::CAP),
             ],
         };
-        let cadence = p::classify_cadence(cad_in[0], cad_in[1], cad_in[2], cad_in[3], cad_in[4], cad_in[5], cad_in[6], cad_in[7]);
-        let since_wrap = if self.last_wrap >= 0 { p::cap(t - self.last_wrap, p::CAP) } else { p::CAP };
-        let guard_in = [p::cap(t, p::CAP), p::cap(median, p::CAP), length_pct, since_wrap, i64::from(cadence == p::FATIGUE)];
-        let wrap = p::fatigue_guard(guard_in[0], guard_in[1], guard_in[2], guard_in[3], guard_in[4]);
+        let cadence = p::classify_cadence(
+            cad_in[0], cad_in[1], cad_in[2], cad_in[3], cad_in[4], cad_in[5], cad_in[6], cad_in[7],
+        );
+        let since_wrap = if self.last_wrap >= 0 {
+            p::cap(t - self.last_wrap, p::CAP)
+        } else {
+            p::CAP
+        };
+        let guard_in = [
+            p::cap(t, p::CAP),
+            p::cap(median, p::CAP),
+            length_pct,
+            since_wrap,
+            i64::from(cadence == p::FATIGUE),
+        ];
+        let wrap = p::fatigue_guard(
+            guard_in[0],
+            guard_in[1],
+            guard_in[2],
+            guard_in[3],
+            guard_in[4],
+        );
         let b = |x: bool| i64::from(x);
         let mode_id = p::MODES.iter().position(|m| *m == self.mode).unwrap_or(0) as i64;
         let v = [
@@ -291,13 +366,25 @@ impl Session {
             }
         };
         let fam = family as usize;
-        let mut eligible: Vec<&Template> = self.lib.families[fam].templates.iter().filter(|tp| tp.slots.iter().all(|s| !slot_val(s).is_empty())).collect();
+        let mut eligible: Vec<&Template> = self.lib.families[fam]
+            .templates
+            .iter()
+            .filter(|tp| tp.slots.iter().all(|s| !slot_val(s).is_empty()))
+            .collect();
         if family == p::REFLECT_PHRASE {
             let asked = !a.question_text.is_empty();
             eligible.retain(|tp| tp.slots.contains(&"question") == asked);
         }
-        assert!(!eligible.is_empty(), "no template in {} fits this turn", self.lib.families[fam].key);
-        let mut fresh: Vec<&Template> = eligible.iter().copied().filter(|tp| !self.used[fam].contains(&tp.index)).collect();
+        assert!(
+            !eligible.is_empty(),
+            "no template in {} fits this turn",
+            self.lib.families[fam].key
+        );
+        let mut fresh: Vec<&Template> = eligible
+            .iter()
+            .copied()
+            .filter(|tp| !self.used[fam].contains(&tp.index))
+            .collect();
         if fresh.is_empty() {
             for tp in &eligible {
                 self.used[fam].remove(&tp.index);
@@ -323,7 +410,11 @@ impl Session {
             self.bridged.insert(thread.clone());
         }
         self.word_counts.push(wc);
-        let mut ev = vec![("type", Json::s("turn")), ("mode", Json::s(&self.mode)), ("text", Json::s(text))];
+        let mut ev = vec![
+            ("type", Json::s("turn")),
+            ("mode", Json::s(&self.mode)),
+            ("text", Json::s(text)),
+        ];
         if let Some(s) = &signals {
             ev.push(("signals", signals_json(s)));
         }
@@ -359,11 +450,22 @@ impl Session {
     }
 
     /// Rebuild a session from its saved events (resume keeps concept and thread memory).
-    pub fn replay(lib: Library, seed: u32, start_mode: &str, events: &[Json]) -> Result<Session, String> {
+    pub fn replay(
+        lib: Library,
+        seed: u32,
+        start_mode: &str,
+        events: &[Json],
+    ) -> Result<Session, String> {
         Session::replay_with_window(lib, seed, start_mode, DEFAULT_WINDOW, events)
     }
 
-    pub fn replay_with_window(lib: Library, seed: u32, start_mode: &str, start_window: &str, events: &[Json]) -> Result<Session, String> {
+    pub fn replay_with_window(
+        lib: Library,
+        seed: u32,
+        start_mode: &str,
+        start_window: &str,
+        events: &[Json],
+    ) -> Result<Session, String> {
         let mut s = Session::with_window(lib, seed, start_mode, start_window)?;
         for e in events {
             match e.get("type").and_then(Json::as_str) {
@@ -379,7 +481,11 @@ impl Session {
                             s.set_mode(m)?;
                         }
                     }
-                    let text = e.get("text").and_then(Json::as_str).unwrap_or("").to_string();
+                    let text = e
+                        .get("text")
+                        .and_then(Json::as_str)
+                        .unwrap_or("")
+                        .to_string();
                     s.turn(&text, clean_signals(e.get("signals")));
                 }
                 _ => {}

@@ -106,3 +106,12 @@ test("server: localhost only, X-Inkwell required on POST, turn/save/map/export o
     server.close();
   }
 });
+
+test("resume question: only n/no starts fresh, and a typed sentence is kept as the first entry", async () => {
+  const { resumeAnswer } = await import("../src/node/cli.ts");
+  assert.deepEqual(resumeAnswer(""), [true, null]);
+  assert.deepEqual(resumeAnswer("Y"), [true, null]);
+  assert.deepEqual(resumeAnswer("n"), [false, null]);
+  assert.deepEqual(resumeAnswer(" No "), [false, null]);
+  assert.deepEqual(resumeAnswer("And I keep putting off the repair."), [true, "And I keep putting off the repair."]);
+});

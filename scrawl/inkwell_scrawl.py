@@ -27,7 +27,7 @@ sys.path.insert(0, str(HERE))
 
 from inkwell import policy as P  # noqa: E402
 from inkwell.app import Journal  # noqa: E402
-from inkwell.cli import interactive, replay_script  # noqa: E402
+from inkwell.cli import interactive, replay_script, resume_answer  # noqa: E402
 from inkwell.library import Library  # noqa: E402
 from scrawl_vm import VM, RosettaMissingError  # noqa: E402
 
@@ -69,7 +69,22 @@ def main(argv: list[str]) -> int:
         return 2
     journal = Journal(lib, decider=decider)
     print("(SCRAWL edition: every move is decided on the rosetta VM)")
-    return interactive(journal, journal.session.opener)
+    opener = journal.session.opener
+    first_line = None
+    pending = journal.unfinished()
+    if pending and sys.stdin.isatty():  # same resume offer as 'inkwell'
+        last = pending[0]
+        try:
+            ans = input(f"You have an unfinished entry from {last['updated'][:16].replace('T', ' ')} "
+                        f"({last['turns']} entries). Continue it? [Y/n] ")
+        except (EOFError, KeyboardInterrupt):
+            ans = "n"
+            print()
+        carry_on, first_line = resume_answer(ans)
+        if carry_on:
+            journal.open(last["id"])
+            opener = "Welcome back. Pick up wherever you like."
+    return interactive(journal, opener, first_line)
 
 
 if __name__ == "__main__":

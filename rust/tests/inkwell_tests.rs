@@ -17,7 +17,10 @@ use std::sync::Mutex;
 static ENV: Mutex<()> = Mutex::new(());
 
 fn root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).parent().unwrap().to_path_buf()
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .to_path_buf()
 }
 
 fn lib() -> Library {
@@ -33,7 +36,8 @@ fn temp_home(name: &str) -> PathBuf {
 }
 
 fn script(name: &str) -> Json {
-    Json::parse(&std::fs::read_to_string(root().join("parity/sessions").join(name)).unwrap()).unwrap()
+    Json::parse(&std::fs::read_to_string(root().join("parity/sessions").join(name)).unwrap())
+        .unwrap()
 }
 
 #[test]
@@ -41,7 +45,9 @@ fn library_shape() {
     let l = lib();
     assert_eq!(l.families.len(), 12);
     assert!(l.template_count() >= 220);
-    let bundled = Library::parse(&std::fs::read_to_string(root().join("library/prompts.json")).unwrap()).unwrap();
+    let bundled =
+        Library::parse(&std::fs::read_to_string(root().join("library/prompts.json")).unwrap())
+            .unwrap();
     assert_eq!(bundled.template_count(), l.template_count());
     assert!(Library::parse("{\"format\": \"x\"}").is_err());
     assert!(Library::parse("not json").is_err());
@@ -55,7 +61,10 @@ fn every_golden_session_matches_python() {
         let path = entry.unwrap().path();
         let name = path.file_name().unwrap().to_str().unwrap().to_string();
         let got = replay_script(&l, &script(&name)).unwrap();
-        let want = Json::parse(&std::fs::read_to_string(root().join("parity/golden").join(&name)).unwrap()).unwrap();
+        let want = Json::parse(
+            &std::fs::read_to_string(root().join("parity/golden").join(&name)).unwrap(),
+        )
+        .unwrap();
         assert!(got == want, "{name} differs from the Python golden file");
         n += 1;
     }
@@ -87,7 +96,11 @@ fn determinism_and_anti_repetition() {
 fn resume_rebuilds_memory() {
     let l = lib();
     let mut s = Session::new(l.clone(), 77, "mirror").unwrap();
-    for t in ["The garden needs water but the well is low.", "Maybe the garden can wait.", "Garden garden. I always think about the well."] {
+    for t in [
+        "The garden needs water but the well is low.",
+        "Maybe the garden can wait.",
+        "Garden garden. I always think about the well.",
+    ] {
         s.turn(t, None);
     }
     s.set_mode("feynman").unwrap();
@@ -117,11 +130,18 @@ fn journal_save_anytime_autosave_privacy() {
     let home = temp_home("journal");
     let mut j = Journal::new(lib(), storage::load_settings());
     assert_eq!(j.settings, storage::Settings::default());
-    let t = j.turn("I always type fast when I'm excited.", Some([1, 2, 3, 4])).unwrap();
-    assert!(t.signals.is_none(), "cadence is off by default: signals dropped");
+    let t = j
+        .turn("I always type fast when I'm excited.", Some([1, 2, 3, 4]))
+        .unwrap();
+    assert!(
+        t.signals.is_none(),
+        "cadence is off by default: signals dropped"
+    );
     let path = storage::session_path(&j.id).unwrap();
     let saved = Json::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    assert!(saved.get("events").unwrap().as_array().unwrap()[0].get("signals").is_none());
+    assert!(saved.get("events").unwrap().as_array().unwrap()[0]
+        .get("signals")
+        .is_none());
     assert_eq!(j.unfinished().len(), 0);
 
     j.set_setting("auto_save_journal", false).unwrap();
@@ -136,15 +156,28 @@ fn journal_save_anytime_autosave_privacy() {
     j.set_setting("cadence_sensing", true).unwrap();
     j.set_setting("show_cadence_badge", true).unwrap();
     j.set_setting("analytics_mode", true).unwrap();
-    let t = j.turn("Twelve words in a quick and easy entry written about the lake today.", Some([500, 60, 2, 0])).unwrap();
+    let t = j
+        .turn(
+            "Twelve words in a quick and easy entry written about the lake today.",
+            Some([500, 60, 2, 0]),
+        )
+        .unwrap();
     assert_eq!(t.signals, Some([500, 60, 2, 0]));
-    assert_eq!(j.badge(&t).get("state").and_then(Json::as_str), Some("FLOW"));
+    assert_eq!(
+        j.badge(&t).get("state").and_then(Json::as_str),
+        Some("FLOW")
+    );
     j.save().unwrap();
     j.save().unwrap();
     let store = std::fs::read_to_string(home.join("analytics.json")).unwrap();
     assert!(!store.contains("lake"), "analytics hold numbers, not words");
     let fams = storage::aggregate_families(&storage::load_analytics_store());
-    assert_eq!(fams.iter().map(|f| f.get("uses").and_then(Json::as_i64).unwrap()).sum::<i64>(), 4);
+    assert_eq!(
+        fams.iter()
+            .map(|f| f.get("uses").and_then(Json::as_i64).unwrap())
+            .sum::<i64>(),
+        4
+    );
 
     let id = j.id.clone();
     let mut k = Journal::new(lib(), storage::load_settings());
@@ -163,12 +196,14 @@ fn sessions_round_trip_through_files() {
     temp_home("cross");
     let mut j = Journal::new(lib(), storage::Settings::default());
     j.start("flesh_out", Some(4242)).unwrap();
-    j.turn("A seed library at the county library.", None).unwrap();
+    j.turn("A seed library at the county library.", None)
+        .unwrap();
     j.set_mode("mirror").unwrap();
     j.turn("Maybe nobody comes.", None).unwrap();
     let data = j.to_json();
     let mut k = Journal::new(lib(), storage::Settings::default());
-    k.open(&storage::session_path(&j.id).unwrap().display().to_string()).unwrap();
+    k.open(&storage::session_path(&j.id).unwrap().display().to_string())
+        .unwrap();
     assert!(k.to_json().get("events") == data.get("events"));
 }
 
@@ -187,42 +222,107 @@ fn web_routes_and_socket() {
     let mut j = Journal::new(lib(), storage::Settings::default());
     let h = "127.0.0.1:9";
     let r = |j: &mut Journal, m: &str, t: &str, b: &str| web::route(j, m, t, h, 9, Some("1"), b);
-    assert_eq!(web::route(&mut j, "GET", "/", "evil.example", 9, None, "").code, 403);
-    assert_eq!(web::route(&mut j, "POST", "/api/turn", h, 9, None, "{}").code, 403);
+    assert_eq!(
+        web::route(&mut j, "GET", "/", "evil.example", 9, None, "").code,
+        403
+    );
+    assert_eq!(
+        web::route(&mut j, "POST", "/api/turn", h, 9, None, "{}").code,
+        403
+    );
     assert!(r(&mut j, "GET", "/", "").body.contains("Inkwell"));
     assert_eq!(r(&mut j, "GET", "/ui.js", "").code, 200);
     assert_eq!(r(&mut j, "GET", "/style.css", "").code, 200);
     assert_eq!(r(&mut j, "GET", "/nope", "").code, 404);
     assert_eq!(r(&mut j, "PUT", "/", "").code, 405);
-    assert!(r(&mut j, "POST", "/api/save", "{}").body.contains("Nothing to save"));
-    assert_eq!(r(&mut j, "POST", "/api/turn", "{\"text\": \"  \"}").code, 400);
+    assert!(r(&mut j, "POST", "/api/save", "{}")
+        .body
+        .contains("Nothing to save"));
+    assert_eq!(
+        r(&mut j, "POST", "/api/turn", "{\"text\": \"  \"}").code,
+        400
+    );
     assert_eq!(r(&mut j, "POST", "/api/turn", "[1]").code, 400);
-    let t = r(&mut j, "POST", "/api/turn", r#"{"text": "I think the creek always floods.", "signals": {"typing_wpm": 9}}"#);
+    let t = r(
+        &mut j,
+        "POST",
+        "/api/turn",
+        r#"{"text": "I think the creek always floods.", "signals": {"typing_wpm": 9}}"#,
+    );
     assert_eq!(t.code, 200);
     assert!(j.session.turns[0].signals.is_none());
-    assert_eq!(r(&mut j, "POST", "/api/mode", r#"{"mode": "feynman"}"#).code, 200);
+    assert_eq!(
+        r(&mut j, "POST", "/api/mode", r#"{"mode": "feynman"}"#).code,
+        200
+    );
     assert_eq!(r(&mut j, "POST", "/api/mode", r#"{"mode": "x"}"#).code, 400);
     assert!(r(&mut j, "POST", "/api/save", "{}").body.contains("Saved."));
     assert_eq!(r(&mut j, "GET", "/api/analytics", "").code, 403);
     assert_eq!(r(&mut j, "GET", "/api/export?format=csv", "").code, 403);
-    assert_eq!(r(&mut j, "POST", "/api/settings", r#"{"key": "analytics_mode", "value": true}"#).code, 200);
-    assert_eq!(r(&mut j, "POST", "/api/settings", r#"{"key": "bogus", "value": true}"#).code, 400);
-    assert!(r(&mut j, "GET", "/api/analytics", "").body.contains("summary"));
-    assert!(r(&mut j, "GET", "/api/export?format=csv", "").body.contains("family,uses"));
-    assert!(r(&mut j, "GET", "/api/export?format=md", "").body.contains("Reflection Map"));
-    assert!(r(&mut j, "GET", "/api/export?format=json", "").body.contains("inkwell-session/1"));
+    assert_eq!(
+        r(
+            &mut j,
+            "POST",
+            "/api/settings",
+            r#"{"key": "analytics_mode", "value": true}"#
+        )
+        .code,
+        200
+    );
+    assert_eq!(
+        r(
+            &mut j,
+            "POST",
+            "/api/settings",
+            r#"{"key": "bogus", "value": true}"#
+        )
+        .code,
+        400
+    );
+    assert!(r(&mut j, "GET", "/api/analytics", "")
+        .body
+        .contains("summary"));
+    assert!(r(&mut j, "GET", "/api/export?format=csv", "")
+        .body
+        .contains("family,uses"));
+    assert!(r(&mut j, "GET", "/api/export?format=md", "")
+        .body
+        .contains("Reflection Map"));
+    assert!(r(&mut j, "GET", "/api/export?format=json", "")
+        .body
+        .contains("inkwell-session/1"));
     assert_eq!(r(&mut j, "GET", "/api/export?format=pdf", "").code, 400);
-    assert!(r(&mut j, "GET", "/api/map", "").body.contains("top_concepts"));
-    assert!(r(&mut j, "GET", "/api/state", "").body.contains("unfinished"));
+    assert!(r(&mut j, "GET", "/api/map", "")
+        .body
+        .contains("top_concepts"));
+    assert!(r(&mut j, "GET", "/api/state", "")
+        .body
+        .contains("unfinished"));
     let id = j.id.clone();
-    assert_eq!(r(&mut j, "POST", "/api/new", r#"{"mode": "flesh_out"}"#).code, 200);
+    assert_eq!(
+        r(&mut j, "POST", "/api/new", r#"{"mode": "flesh_out"}"#).code,
+        200
+    );
     assert!(r(&mut j, "GET", "/api/sessions", "").body.contains(&id));
-    assert_eq!(r(&mut j, "POST", "/api/open", &format!("{{\"id\": \"{id}\"}}")).code, 200);
+    assert_eq!(
+        r(
+            &mut j,
+            "POST",
+            "/api/open",
+            &format!("{{\"id\": \"{id}\"}}")
+        )
+        .code,
+        200
+    );
     assert_eq!(j.id, id);
     assert_eq!(r(&mut j, "POST", "/api/nope", "{}").code, 404);
 
     // a real socket: bind a free port, serve exactly three requests
-    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
     let server = std::thread::spawn(move || {
         let mut j = Journal::new(lib(), storage::Settings::default());
         web::serve(&mut j, port, Some(3)).unwrap();
@@ -232,7 +332,11 @@ fn web_routes_and_socket() {
     let body = r#"{"text": "Hello from a real socket."}"#;
     let resp = http(port, &format!("POST /api/turn HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Inkwell: 1\r\nContent-Length: {}\r\n\r\n{body}", body.len()));
     assert!(resp.starts_with("HTTP/1.1 200") && resp.contains("reply"));
-    assert!(http(port, &format!("GET / HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n")).contains("<title>Inkwell</title>"));
+    assert!(http(
+        port,
+        &format!("GET / HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n")
+    )
+    .contains("<title>Inkwell</title>"));
     assert!(http(port, &format!("POST /api/turn HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nX-Inkwell: 1\r\nContent-Length: 9999999\r\n\r\n")).starts_with("HTTP/1.1 413"));
     assert_eq!(server.join().unwrap(), 1);
 }
@@ -246,9 +350,17 @@ fn cli(home: &PathBuf, args: &[&str], input: &str) -> (i32, String) {
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
-    child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
     let out = child.wait_with_output().unwrap();
-    (out.status.code().unwrap_or(-1), String::from_utf8_lossy(&out.stdout).to_string())
+    (
+        out.status.code().unwrap_or(-1),
+        String::from_utf8_lossy(&out.stdout).to_string(),
+    )
 }
 
 #[test]
@@ -258,12 +370,37 @@ fn cli_binary() {
     let (code, out) = cli(&home, &["library"], "");
     assert_eq!(code, 0);
     assert!(out.contains("12 move families"));
-    let (_, out) = cli(&home, &["replay", root().join("parity/sessions/cadence_states.json").to_str().unwrap()], "");
-    assert!(Json::parse(&out).unwrap() == Json::parse(&std::fs::read_to_string(root().join("parity/golden/cadence_states.json")).unwrap()).unwrap());
+    let (_, out) = cli(
+        &home,
+        &[
+            "replay",
+            root()
+                .join("parity/sessions/cadence_states.json")
+                .to_str()
+                .unwrap(),
+        ],
+        "",
+    );
+    assert!(
+        Json::parse(&out).unwrap()
+            == Json::parse(
+                &std::fs::read_to_string(root().join("parity/golden/cadence_states.json")).unwrap()
+            )
+            .unwrap()
+    );
     let input = "I think the orchard always needs more work.\n\n/save\n/help\n/mode\n/mode feynman\nPruning lets light in.\n/map\n/settings\n/set analytics_mode on\n/set bad\n/analytics\n/export md\n/export json\n/bogus\n/new\nFresh start.\n/quit\n";
     let (code, out) = cli(&home, &["new"], input);
     assert_eq!(code, 0);
-    for want in ["Saved (still writing)", "Feynman mode.", "Reflection Map", "analytics_mode is now on", "Usage: /set", "This session:", "Unknown command", "Take care."] {
+    for want in [
+        "Saved (still writing)",
+        "Feynman mode.",
+        "Reflection Map",
+        "analytics_mode is now on",
+        "Usage: /set",
+        "This session:",
+        "Unknown command",
+        "Take care.",
+    ] {
         assert!(out.contains(want), "missing {want}");
     }
     assert_eq!(storage::list_sessions().len(), 2);
@@ -286,7 +423,11 @@ fn cli_binary() {
     assert!(out.contains("[on ] cadence_sensing"));
     cli(&home, &["settings", "show_cadence_badge", "on"], "");
     cli(&home, &["settings", "auto_save_journal", "off"], "");
-    let (_, out) = cli(&home, &["new"], "Latency only in this terminal build.\n/quit\nn\n");
+    let (_, out) = cli(
+        &home,
+        &["new"],
+        "Latency only in this terminal build.\n/quit\nn\n",
+    );
     assert!(out.contains("what Inkwell noticed"));
     let (code, _) = cli(&home, &["bogus"], "");
     assert_eq!(code, 1);
@@ -296,7 +437,11 @@ fn cli_binary() {
 }
 
 /// From scratch: turn j is in view when the words after it (through the last turn) are fewer than span.
-fn brute_view(wcs: &[i64], cons: &[Vec<String>], span: i64) -> std::collections::BTreeMap<String, Vec<i64>> {
+fn brute_view(
+    wcs: &[i64],
+    cons: &[Vec<String>],
+    span: i64,
+) -> std::collections::BTreeMap<String, Vec<i64>> {
     let mut out = std::collections::BTreeMap::new();
     for j in 0..wcs.len() {
         if wcs[j + 1..].iter().sum::<i64>() < span {
@@ -311,7 +456,16 @@ fn brute_view(wcs: &[i64], cons: &[Vec<String>], span: i64) -> std::collections:
 #[test]
 fn context_window_incremental_view_matches_from_scratch() {
     use inkwell::window::ContextView;
-    let words = ["barn", "fence", "orchard", "winter", "research", "daughters", "engine", "music"];
+    let words = [
+        "barn",
+        "fence",
+        "orchard",
+        "winter",
+        "research",
+        "daughters",
+        "engine",
+        "music",
+    ];
     let sizes = [0i64, 1, 3, 12, 40, 150, 400];
     for span in ["300", "1000"] {
         let mut v = ContextView::new(span).unwrap();
@@ -320,12 +474,19 @@ fn context_window_incremental_view_matches_from_scratch() {
         for _ in 0..400 {
             x = x.wrapping_mul(1_103_515_245).wrapping_add(12345);
             let wc = sizes[(x >> 8) as usize % sizes.len()];
-            let mut cs: Vec<String> = (0..words.len()).filter(|i| (x >> (i + 3)) & 3 == 0).map(|i| words[i].to_string()).collect();
+            let mut cs: Vec<String> = (0..words.len())
+                .filter(|i| (x >> (i + 3)) & 3 == 0)
+                .map(|i| words[i].to_string())
+                .collect();
             cs.sort();
             v.add(&cs, wc);
             wcs.push(wc);
             cons.push(cs);
-            let got: std::collections::BTreeMap<String, Vec<i64>> = v.recent.iter().map(|(k, q)| (k.clone(), q.iter().copied().collect())).collect();
+            let got: std::collections::BTreeMap<String, Vec<i64>> = v
+                .recent
+                .iter()
+                .map(|(k, q)| (k.clone(), q.iter().copied().collect()))
+                .collect();
             assert_eq!(got, brute_view(&wcs, &cons, span.parse().unwrap()));
         }
     }
@@ -339,7 +500,10 @@ fn context_window_limits_the_engine_not_the_journal() {
     let mut s = Session::with_window(lib(), 5, "mirror", "300").unwrap();
     s.turn("The orchard and the barn need work before winter.", None);
     for _ in 0..40 {
-        s.turn("I keep writing about music and the lab and my daughters every evening after supper.", None);
+        s.turn(
+            "I keep writing about music and the lab and my daughters every evening after supper.",
+            None,
+        );
     }
     assert!(!s.view.recent.contains_key("orchard"));
     assert!(s.graph.contains_key("orchard"));
@@ -353,21 +517,61 @@ fn context_window_limits_the_engine_not_the_journal() {
     j.turn("The orchard again, and the barn.", None).unwrap();
     assert_eq!(storage::load_window(), "open");
     let data = storage::read_session(&j.id).unwrap();
-    assert_eq!(data.get("start_window").and_then(Json::as_str), Some("1000"));
+    assert_eq!(
+        data.get("start_window").and_then(Json::as_str),
+        Some("1000")
+    );
     assert_eq!(data.get("window").and_then(Json::as_str), Some("open"));
     let mut k = Journal::new(lib(), storage::Settings::default());
     k.open(&j.id).unwrap();
-    let replies = |j: &Journal| j.session.turns.iter().map(|t| t.reply.clone()).collect::<Vec<_>>();
+    let replies = |j: &Journal| {
+        j.session
+            .turns
+            .iter()
+            .map(|t| t.reply.clone())
+            .collect::<Vec<_>>()
+    };
     assert_eq!(replies(&k), replies(&j));
     assert_eq!(k.session.window, "open");
-    assert!(report::markdown(&k.session, &k.id, &k.created).contains("*Context window: this whole session.*"));
+    assert!(report::markdown(&k.session, &k.id, &k.created)
+        .contains("*Context window: this whole session.*"));
     assert!(j.set_window("50").is_err());
     let h = "127.0.0.1:9";
-    assert_eq!(web::route(&mut j, "POST", "/api/window", h, 9, Some("1"), r#"{"window": "300"}"#).code, 200);
-    assert_eq!(web::route(&mut j, "POST", "/api/window", h, 9, Some("1"), r#"{"window": "9"}"#).code, 400);
-    assert!(web::route(&mut j, "GET", "/api/state", h, 9, None, "").body.contains("How far back Inkwell looks"));
+    assert_eq!(
+        web::route(
+            &mut j,
+            "POST",
+            "/api/window",
+            h,
+            9,
+            Some("1"),
+            r#"{"window": "300"}"#
+        )
+        .code,
+        200
+    );
+    assert_eq!(
+        web::route(
+            &mut j,
+            "POST",
+            "/api/window",
+            h,
+            9,
+            Some("1"),
+            r#"{"window": "9"}"#
+        )
+        .code,
+        400
+    );
+    assert!(web::route(&mut j, "GET", "/api/state", h, 9, None, "")
+        .body
+        .contains("How far back Inkwell looks"));
     let home = temp_home("window-cli");
-    let (code, out) = cli(&home, &["new"], "A first line about the creek.\n/window\n/window 300\n/settings\n/quit\n");
+    let (code, out) = cli(
+        &home,
+        &["new"],
+        "A first line about the creek.\n/window\n/window 300\n/settings\n/quit\n",
+    );
     assert_eq!(code, 0);
     assert!(out.contains("Usage: /window 300|1000|open"));
     assert!(out.contains("Inkwell now looks at 300 words."));
@@ -383,7 +587,11 @@ fn open_rejects_a_session_id_that_is_not_a_plain_name() {
     let _g = ENV.lock().unwrap();
     let home = temp_home("crafted");
     let bad = home.join("crafted.json");
-    std::fs::write(&bad, r#"{"format": "inkwell-session/1", "id": "../../evil", "seed": 1, "events": []}"#).unwrap();
+    std::fs::write(
+        &bad,
+        r#"{"format": "inkwell-session/1", "id": "../../evil", "seed": 1, "events": []}"#,
+    )
+    .unwrap();
     let mut j = Journal::new(lib(), storage::Settings::default());
     assert!(j.open(bad.to_str().unwrap()).is_err());
 }

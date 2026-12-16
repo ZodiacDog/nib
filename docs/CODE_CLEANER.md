@@ -47,3 +47,12 @@ code-cleaner analyze python rust/src scrawl ts/src ts/test scripts parity tests 
   its tests pass. The flag comes from braces inside a string of page script that the test sends to Chrome.
 - **PY-UNCHECKED-RETURN (1).** `os.replace` returns `None`; failures raise.
 - **Low (516).** Mostly missing docstrings on small private helpers and test functions.
+
+## Release-readiness pass (December 16, 2026)
+
+After the fixes in BUILD_LOG Entry 12: hunt reports **0 proven bugs** and 145 static warnings; analyze reports
+615 issues (26 high, 65 medium, 524 low). The three new high findings are `security/unsafe-block-detected` on the
+Rust Ctrl+C handler in `rust/src/main.rs`. They are the `signal`, `poll` and `read` calls into the C library.
+Each passes only a function pointer or pointers to local variables that live for the call, and the handler only
+stores to an atomic. Reviewed and left as they are. rustfmt moved one reviewed suppression off its line; it was put
+back with `#[rustfmt::skip]`.

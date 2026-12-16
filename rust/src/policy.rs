@@ -33,7 +33,16 @@ pub fn cap(v: i64, limit: i64) -> i64 {
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn classify_cadence(enabled: i64, pause_s: i64, wpm: i64, edit: i64, bursts: i64, length_pct: i64, wc: i64, median: i64) -> i64 {
+pub fn classify_cadence(
+    enabled: i64,
+    pause_s: i64,
+    wpm: i64,
+    edit: i64,
+    bursts: i64,
+    length_pct: i64,
+    wc: i64,
+    median: i64,
+) -> i64 {
     if enabled == 0 {
         NEUTRAL
     } else if median >= 8 && length_pct <= 40 {
@@ -49,7 +58,13 @@ pub fn classify_cadence(enabled: i64, pause_s: i64, wpm: i64, edit: i64, bursts:
     }
 }
 
-pub fn fatigue_guard(turn: i64, median: i64, length_pct: i64, since_wrap: i64, cadence_fatigue: i64) -> i64 {
+pub fn fatigue_guard(
+    turn: i64,
+    median: i64,
+    length_pct: i64,
+    since_wrap: i64,
+    cadence_fatigue: i64,
+) -> i64 {
     let shrink = turn >= 4 && median >= 10 && length_pct <= 35;
     let long = turn >= 30;
     i64::from((shrink || long || cadence_fatigue != 0) && since_wrap >= 8)
@@ -66,7 +81,8 @@ pub fn word_bucket(wc: i64) -> i64 {
 
 /// Policy inputs, in the order of SPEC section 5 (the SCRAWL program's registers R1-R13).
 pub fn candidates(v: &[i64; 12]) -> Vec<i64> {
-    let [mode, cadence, wcb, hedge, absolute, contrast, cause, thread, question, reflect, concept, wrap] = *v;
+    let [mode, cadence, wcb, hedge, absolute, contrast, cause, thread, question, reflect, concept, wrap] =
+        *v;
     let mut out = Vec::new();
     if wrap != 0 {
         out.push(OFFER_WRAP_UP);
@@ -88,7 +104,14 @@ pub fn candidates(v: &[i64; 12]) -> Vec<i64> {
             if question != 0 && reflect != 0 {
                 out.push(REFLECT_PHRASE);
             }
-            vec![(absolute, PROBE_ABSOLUTE), (hedge, PROBE_HEDGE), (contrast, MIRROR_CONTRAST), (thread, BRIDGE_THREAD), (cause, PROBE_CAUSE), (reflect, REFLECT_PHRASE)]
+            vec![
+                (absolute, PROBE_ABSOLUTE),
+                (hedge, PROBE_HEDGE),
+                (contrast, MIRROR_CONTRAST),
+                (thread, BRIDGE_THREAD),
+                (cause, PROBE_CAUSE),
+                (reflect, REFLECT_PHRASE),
+            ]
         }
         1 => vec![
             (absolute, PROBE_ABSOLUTE),
@@ -111,13 +134,21 @@ pub fn candidates(v: &[i64; 12]) -> Vec<i64> {
             (reflect, REFLECT_PHRASE),
         ],
     };
-    out.extend(rules.into_iter().filter(|(flag, _)| *flag != 0).map(|(_, fam)| fam));
+    out.extend(
+        rules
+            .into_iter()
+            .filter(|(flag, _)| *flag != 0)
+            .map(|(_, fam)| fam),
+    );
     out.push(LIGHT_CONTINUATION);
     out
 }
 
 pub fn move_policy(v: &[i64; 12], last_family: i64) -> i64 {
-    candidates(v).into_iter().find(|f| *f != last_family).unwrap_or(LIGHT_CONTINUATION)
+    candidates(v)
+        .into_iter()
+        .find(|f| *f != last_family)
+        .unwrap_or(LIGHT_CONTINUATION)
 }
 
 pub fn fnv1a32(text: &str) -> u32 {
@@ -153,12 +184,21 @@ mod tests {
         assert_eq!(fatigue_guard(4, 10, 35, 255, 0), 1);
         assert_eq!(fatigue_guard(3, 10, 35, 255, 0), 0);
         assert_eq!(fatigue_guard(30, 0, 100, 7, 0), 0);
-        assert_eq!([0, 3, 4, 11, 12, 39, 40].map(word_bucket), [0, 0, 1, 1, 2, 2, 3]);
+        assert_eq!(
+            [0, 3, 4, 11, 12, 39, 40].map(word_bucket),
+            [0, 0, 1, 1, 2, 2, 3]
+        );
         assert_eq!(fnv1a32(""), 2_166_136_261);
         assert_eq!(fnv1a32("a"), 0xE40C_292C);
         assert_eq!(fnv1a32("foobar"), 0xBF9C_F968);
-        assert_eq!(move_policy(&[0, 0, 2, 1, 1, 0, 0, 0, 0, 1, 1, 0], 12), PROBE_ABSOLUTE);
-        assert_eq!(move_policy(&[0, 0, 2, 1, 1, 0, 0, 0, 0, 1, 1, 0], PROBE_ABSOLUTE), PROBE_HEDGE);
+        assert_eq!(
+            move_policy(&[0, 0, 2, 1, 1, 0, 0, 0, 0, 1, 1, 0], 12),
+            PROBE_ABSOLUTE
+        );
+        assert_eq!(
+            move_policy(&[0, 0, 2, 1, 1, 0, 0, 0, 0, 1, 1, 0], PROBE_ABSOLUTE),
+            PROBE_HEDGE
+        );
         assert_eq!(move_policy(&[0; 12], 0), LIGHT_CONTINUATION);
     }
 

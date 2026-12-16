@@ -28,7 +28,9 @@ impl PartialEq for Json {
             (Json::Str(a), Json::Str(b)) => a == b,
             (Json::Arr(a), Json::Arr(b)) => a == b,
             (Json::Obj(a), Json::Obj(b)) => {
-                a.len() == b.len() && a.iter().all(|(k, v)| b.iter().any(|(k2, v2)| k == k2 && v == v2))
+                a.len() == b.len()
+                    && a.iter()
+                        .all(|(k, v)| b.iter().any(|(k2, v2)| k == k2 && v == v2))
             }
             _ => false,
         }
@@ -69,7 +71,11 @@ impl Json {
     }
     pub fn str_list(&self) -> Vec<String> {
         self.as_array()
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_default()
     }
     pub fn s(text: &str) -> Json {
@@ -83,7 +89,11 @@ impl Json {
     }
 
     pub fn parse(text: &str) -> Result<Json, String> {
-        let mut p = Parser { s: text.as_bytes(), i: 0, text };
+        let mut p = Parser {
+            s: text.as_bytes(),
+            i: 0,
+            text,
+        };
         p.ws();
         let v = p.value(0)?;
         p.ws();
@@ -271,7 +281,12 @@ impl Parser<'_> {
     }
     fn number(&mut self) -> Result<Json, String> {
         let start = self.i;
-        while self.i < self.s.len() && matches!(self.s[self.i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9') {
+        while self.i < self.s.len()
+            && matches!(
+                self.s[self.i],
+                b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'
+            )
+        {
             self.i += 1;
         }
         let t = &self.text[start..self.i];
@@ -287,7 +302,10 @@ impl Parser<'_> {
         }
     }
     fn hex4(&mut self) -> Result<u32, String> {
-        let h = self.text.get(self.i..self.i + 4).ok_or("short \\u escape")?;
+        let h = self
+            .text
+            .get(self.i..self.i + 4)
+            .ok_or("short \\u escape")?;
         let v = u32::from_str_radix(h, 16).map_err(|_| "bad \\u escape".to_string())?;
         self.i += 4;
         Ok(v)
@@ -297,7 +315,11 @@ impl Parser<'_> {
         let mut out = String::new();
         loop {
             let start = self.i;
-            while self.i < self.s.len() && self.s[self.i] != b'"' && self.s[self.i] != b'\\' && self.s[self.i] >= 0x20 {
+            while self.i < self.s.len()
+                && self.s[self.i] != b'"'
+                && self.s[self.i] != b'\\'
+                && self.s[self.i] >= 0x20
+            {
                 self.i += 1;
             }
             out.push_str(&self.text[start..self.i]);
@@ -321,7 +343,9 @@ impl Parser<'_> {
                         b't' => out.push('\t'),
                         b'u' => {
                             let mut cp = self.hex4()?;
-                            if (0xD800..0xDC00).contains(&cp) && self.text[self.i..].starts_with("\\u") {
+                            if (0xD800..0xDC00).contains(&cp)
+                                && self.text[self.i..].starts_with("\\u")
+                            {
                                 self.i += 2;
                                 let lo = self.hex4()?;
                                 if (0xDC00..0xE000).contains(&lo) {
@@ -350,14 +374,20 @@ mod tests {
     fn round_trip() {
         let src = r#"{"a": [1, -2, 3.5, true, null], "b": "x\"y\\z\n\u00e9\ud83d\ude05", "c": {}}"#;
         let v = Json::parse(src).unwrap();
-        assert_eq!(v.get("b").unwrap().as_str().unwrap(), "x\"y\\z\n\u{e9}\u{1F605}");
+        assert_eq!(
+            v.get("b").unwrap().as_str().unwrap(),
+            "x\"y\\z\n\u{e9}\u{1F605}"
+        );
         assert_eq!(Json::parse(&v.to_compact()).unwrap(), v);
         assert_eq!(Json::parse(&v.to_pretty()).unwrap(), v);
         assert!(Json::parse("{\"a\": 1,}").is_err());
         assert!(Json::parse("[1 2]").is_err());
         assert!(Json::parse("\"abc").is_err());
         assert!(Json::parse("1 2").is_err());
-        assert_eq!(Json::parse(r#"{"a":1,"b":2}"#).unwrap(), Json::parse(r#"{"b":2,"a":1}"#).unwrap());
+        assert_eq!(
+            Json::parse(r#"{"a":1,"b":2}"#).unwrap(),
+            Json::parse(r#"{"b":2,"a":1}"#).unwrap()
+        );
         assert_eq!(Json::Int(3), Json::Float(3.0));
         assert_eq!(Json::Float(2.9).as_i64(), Some(2));
     }

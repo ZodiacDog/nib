@@ -22,7 +22,10 @@ fn clip(text: &str) -> String {
 /// Threads in view that were raised in 2+ entries and not touched in the last two: (concept, count, first, last).
 pub fn unresolved(s: &Session) -> Vec<(String, i64, i64, i64)> {
     let last = s.turns.len() as i64 - 1;
-    s.ranked().into_iter().filter(|r| r.1 >= 2 && r.3 <= last - 2).collect()
+    s.ranked()
+        .into_iter()
+        .filter(|r| r.1 >= 2 && r.3 <= last - 2)
+        .collect()
 }
 
 pub struct MapView {
@@ -39,10 +42,16 @@ pub fn map_view(s: &Session) -> MapView {
     for t in &s.turns[s.view.map_start()..] {
         for cl in clauses(&t.text) {
             let text = clip(&cl.text);
-            if !scan(&cl.tokens, &lex.hedge_toks).is_empty() && !hedged.contains(&text) && hedged.len() < 6 {
+            if !scan(&cl.tokens, &lex.hedge_toks).is_empty()
+                && !hedged.contains(&text)
+                && hedged.len() < 6
+            {
                 hedged.push(text.clone());
             }
-            if !scan(&cl.tokens, &lex.absolute_toks).is_empty() && !absolute.contains(&text) && absolute.len() < 6 {
+            if !scan(&cl.tokens, &lex.absolute_toks).is_empty()
+                && !absolute.contains(&text)
+                && absolute.len() < 6
+            {
                 absolute.push(text.clone());
             }
             if cl.question && !questions.contains(&text) && questions.len() < 6 {
@@ -52,7 +61,11 @@ pub fn map_view(s: &Session) -> MapView {
     }
     MapView {
         top: s.ranked().into_iter().take(8).map(|r| (r.0, r.1)).collect(),
-        open: unresolved(s).into_iter().take(5).map(|r| (r.0, r.1, r.3)).collect(),
+        open: unresolved(s)
+            .into_iter()
+            .take(5)
+            .map(|r| (r.0, r.1, r.3))
+            .collect(),
         hedged,
         absolute,
         questions,
@@ -65,10 +78,31 @@ pub fn reflection_map(s: &Session) -> Json {
     Json::obj(vec![
         ("turns", Json::Int(s.turns.len() as i64)),
         ("window", Json::s(&s.window)),
-        ("top_concepts", Json::Arr(m.top.iter().map(|(c, n)| Json::obj(vec![("concept", Json::s(c)), ("turns", Json::Int(*n))])).collect())),
+        (
+            "top_concepts",
+            Json::Arr(
+                m.top
+                    .iter()
+                    .map(|(c, n)| {
+                        Json::obj(vec![("concept", Json::s(c)), ("turns", Json::Int(*n))])
+                    })
+                    .collect(),
+            ),
+        ),
         (
             "unresolved_threads",
-            Json::Arr(m.open.iter().map(|(c, n, l)| Json::obj(vec![("concept", Json::s(c)), ("turns", Json::Int(*n)), ("last_turn", Json::Int(*l))])).collect()),
+            Json::Arr(
+                m.open
+                    .iter()
+                    .map(|(c, n, l)| {
+                        Json::obj(vec![
+                            ("concept", Json::s(c)),
+                            ("turns", Json::Int(*n)),
+                            ("last_turn", Json::Int(*l)),
+                        ])
+                    })
+                    .collect(),
+            ),
         ),
         ("hedged_claims", strs(&m.hedged)),
         ("absolute_claims", strs(&m.absolute)),
@@ -97,7 +131,13 @@ pub struct FamilyStats {
 pub fn family_stats(s: &Session) -> Vec<FamilyStats> {
     let mut out = Vec::new();
     for fam in &s.lib.families {
-        let uses: Vec<usize> = s.turns.iter().enumerate().filter(|(_, t)| t.family == fam.id).map(|(i, _)| i).collect();
+        let uses: Vec<usize> = s
+            .turns
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.family == fam.id)
+            .map(|(i, _)| i)
+            .collect();
         if uses.is_empty() {
             continue;
         }
@@ -139,7 +179,15 @@ pub fn analytics(s: &Session) -> Json {
     let rows: Vec<[i64; 5]> = s
         .turns
         .iter()
-        .map(|t| [t.analysis.word_count as i64, t.new_concepts.len() as i64, t.revisits.len() as i64, t.analysis.hedge_count as i64, t.analysis.absolute_count as i64])
+        .map(|t| {
+            [
+                t.analysis.word_count as i64,
+                t.new_concepts.len() as i64,
+                t.revisits.len() as i64,
+                t.analysis.hedge_count as i64,
+                t.analysis.absolute_count as i64,
+            ]
+        })
         .collect();
     let sum = |part: &[[i64; 5]], k: usize| part.iter().map(|r| r[k]).sum::<i64>();
     let words = sum(&rows, 0);
@@ -180,20 +228,54 @@ pub fn analytics(s: &Session) -> Json {
                 ("hedges", Json::Int(sum(&rows, 3))),
                 ("absolutes", Json::Int(sum(&rows, 4))),
                 ("hedges_per_100_words_first_half", Json::Int(rate(first, 3))),
-                ("hedges_per_100_words_second_half", Json::Int(rate(second, 3))),
-                ("absolutes_per_100_words_first_half", Json::Int(rate(first, 4))),
-                ("absolutes_per_100_words_second_half", Json::Int(rate(second, 4))),
+                (
+                    "hedges_per_100_words_second_half",
+                    Json::Int(rate(second, 3)),
+                ),
+                (
+                    "absolutes_per_100_words_first_half",
+                    Json::Int(rate(first, 4)),
+                ),
+                (
+                    "absolutes_per_100_words_second_half",
+                    Json::Int(rate(second, 4)),
+                ),
                 ("open_threads", Json::Int(unresolved(s).len() as i64)),
-                ("cadence_counts", Json::Obj(p::CADENCE_NAMES.iter().zip(counts.iter()).map(|(k, v)| (k.to_string(), Json::Int(*v))).collect())),
+                (
+                    "cadence_counts",
+                    Json::Obj(
+                        p::CADENCE_NAMES
+                            .iter()
+                            .zip(counts.iter())
+                            .map(|(k, v)| (k.to_string(), Json::Int(*v)))
+                            .collect(),
+                    ),
+                ),
             ]),
         ),
         ("turns", Json::Arr(turn_rows)),
-        ("families", Json::Arr(family_stats(s).iter().map(|f| family_json(f, true)).collect())),
+        (
+            "families",
+            Json::Arr(
+                family_stats(s)
+                    .iter()
+                    .map(|f| family_json(f, true))
+                    .collect(),
+            ),
+        ),
     ])
 }
 
 pub fn families_csv(fams: &[Json]) -> String {
-    let cols = ["family", "uses", "followed", "avg_next_words", "avg_next_new_concepts", "stall_rate_pct", "flow_rate_pct"];
+    let cols = [
+        "family",
+        "uses",
+        "followed",
+        "avg_next_words",
+        "avg_next_new_concepts",
+        "stall_rate_pct",
+        "flow_rate_pct",
+    ];
     let mut out = cols.join(",") + "\n";
     for f in fams {
         let row: Vec<String> = cols
@@ -210,25 +292,50 @@ pub fn families_csv(fams: &[Json]) -> String {
 }
 
 pub fn markdown(s: &Session, id: &str, created: &str) -> String {
-    let mut out = vec![format!("# Inkwell journal - {id}"), String::new(), format!("Started: {created}"), String::new(), format!("> **Inkwell:** {}", s.opener), String::new()];
+    let mut out = vec![
+        format!("# Inkwell journal - {id}"),
+        String::new(),
+        format!("Started: {created}"),
+        String::new(),
+        format!("> **Inkwell:** {}", s.opener),
+        String::new(),
+    ];
     let mut ti = 0;
     for e in &s.events {
         if e.get("type").and_then(Json::as_str) == Some("mode") {
-            out.push(format!("*Switched to {} mode.*", mode_name(e.get("mode").and_then(Json::as_str).unwrap_or(""))));
+            out.push(format!(
+                "*Switched to {} mode.*",
+                mode_name(e.get("mode").and_then(Json::as_str).unwrap_or(""))
+            ));
             out.push(String::new());
             continue;
         }
         if e.get("type").and_then(Json::as_str) == Some("window") {
-            out.push(format!("*Context window: {}.*", crate::window::window_label(e.get("window").and_then(Json::as_str).unwrap_or(""))));
+            out.push(format!(
+                "*Context window: {}.*",
+                crate::window::window_label(e.get("window").and_then(Json::as_str).unwrap_or(""))
+            ));
             out.push(String::new());
             continue;
         }
         let t = &s.turns[ti];
         ti += 1;
-        out.extend([format!("**You:** {}", t.text), String::new(), format!("> **Inkwell:** {}", t.reply), String::new()]);
+        out.extend([
+            format!("**You:** {}", t.text),
+            String::new(),
+            format!("> **Inkwell:** {}", t.reply),
+            String::new(),
+        ]);
     }
     let m = map_view(s);
-    out.extend(["---".into(), String::new(), "## Reflection Map".into(), String::new(), "Drawn only from what you wrote.".into(), String::new()]);
+    out.extend([
+        "---".into(),
+        String::new(),
+        "## Reflection Map".into(),
+        String::new(),
+        "Drawn only from what you wrote.".into(),
+        String::new(),
+    ]);
     let mut section = |title: &str, items: Vec<String>| {
         out.push(format!("**{title}**"));
         out.push(String::new());
@@ -239,8 +346,17 @@ pub fn markdown(s: &Session, id: &str, created: &str) -> String {
         }
         out.push(String::new());
     };
-    section("What you kept coming back to", m.top.iter().map(|(c, n)| format!("{c} ({n} turns)")).collect());
-    section("Threads you left open", m.open.iter().map(|(c, _, _)| c.clone()).collect());
+    section(
+        "What you kept coming back to",
+        m.top
+            .iter()
+            .map(|(c, n)| format!("{c} ({n} turns)"))
+            .collect(),
+    );
+    section(
+        "Threads you left open",
+        m.open.iter().map(|(c, _, _)| c.clone()).collect(),
+    );
     section("Where you hedged", m.hedged.clone());
     section("Where you spoke in absolutes", m.absolute.clone());
     section("Questions you asked yourself", m.questions.clone());

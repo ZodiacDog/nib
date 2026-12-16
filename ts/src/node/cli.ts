@@ -204,7 +204,19 @@ async function question(rl: Interface, q: LineQueue, prompt: string): Promise<st
   return q.next();
 }
 
-export async function interactive(j: Journal, opener: string): Promise<number> {
+/**
+ * Read the answer to "Continue it? [Y/n]": [continue the unfinished session, first entry or null].
+ * Only "n"/"no" starts fresh. Any other answer that is not yes/no is kept as the first entry of the
+ * resumed session, so a sentence typed at the question is never lost.
+ */
+export function resumeAnswer(answer: string): [boolean, string | null] {
+  const a = answer.trim().toLowerCase();
+  if (a === "n" || a === "no") return [false, null];
+  if (a === "" || a === "y" || a === "yes") return [true, null];
+  return [true, answer.trim()];
+}
+
+export async function interactive(j: Journal, opener: string, firstLine: string | null = null): Promise<number> {
   const out: Out = (s) => process.stdout.write(s + "\n");
   const tty = Boolean(process.stdin.isTTY);
   const rl = createInterface({ input: process.stdin, output: process.stdout, terminal: tty });
@@ -218,15 +230,27 @@ export async function interactive(j: Journal, opener: string): Promise<number> {
       else if (key.sequence && key.sequence.length === 1 && key.sequence >= " ") meter.key(nowMs());
     });
   }
-  rl.on("SIGINT", () => rl.close());
   const where = j.settings.auto_save_journal ? "autosaved after every reply" : "saved when you type /save";
   out("Inkwell " + VERSION + " (TypeScript) - " + MODE_NAMES[j.session.mode] + " mode. Your entry is " + where + ". /help for commands.\n");
   out("Inkwell: " + opener + "\n");
   const lq = new LineQueue(rl);
-  const ask = async (q: string): Promise<string> => (await question(rl, lq, q)) ?? "y";
+  // Ctrl+C leaves the journal the same way /quit does (saving, or asking to save when autosave is off)
+  let interrupted = false;
+  rl.on("SIGINT", () => {
+    interrupted = true;
+    const w = lq.waiters.shift();
+    if (w) w(null);
+  });
+  // after Ctrl+C the question "Save before leaving?" gets its default answer, yes
+  const ask = async (q: string): Promise<string> => (interrupted ? "y" : (await question(rl, lq, q)) ?? "y");
   for (;;) {
     meter = j.settings.cadence_sensing ? new CadenceMeter(nowMs()) : null;
-    const line = await question(rl, lq, "> ");
+    let line: string | null;
+    if (firstLine !== null) {
+      line = firstLine;
+      firstLine = null;
+      out("> " + line);
+    } else line = interrupted ? null : await question(rl, lq, "> ");
     const text = line === null ? "/quit" : line.trim();
     let signals: Record<string, number> | null = null;
     if (meter && !text.startsWith("/")) signals = meter.finish(nowMs(), tokenize(text).length); // latency only on pipes
@@ -383,13 +407,15 @@ export async function main(argv: string[]): Promise<number> {
     if (pending.length && process.stdin.isTTY) {
       const last = pending[0];
       const rl = createInterface({ input: process.stdin, output: process.stdout });
-      const ans = ((await question(rl, new LineQueue(rl), "You have an unfinished entry from " + last.updated.slice(0, 16).replace("T", " ") + " (" + last.turns +
-        " entries). Continue it? [Y/n] ")) ?? "").trim().toLowerCase();
+      const ans = (await question(rl, new LineQueue(rl), "You have an unfinished entry from " + last.updated.slice(0, 16).replace("T", " ") + " (" + last.turns +
+        " entries). Continue it? [Y/n] ")) ?? "n";
       rl.close();
-      if (ans !== "n") {
+      const [carryOn, first] = resumeAnswer(ans);
+      if (carryOn) {
         j.open(last.id);
         opener = "Welcome back. Pick up wherever you like.";
       }
+      return interactive(j, opener, first);
     }
   }
   return interactive(j, opener);

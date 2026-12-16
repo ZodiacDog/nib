@@ -156,14 +156,34 @@ def show_badge(journal: Journal, turn: Any) -> None:
               f"length {b['length_vs_usual_pct']}% of usual -> {b['state'].lower()})")
 
 
-def interactive(journal: Journal, opener: str) -> int:
+YES_NO = ("", "y", "yes", "n", "no")
+
+
+def resume_answer(answer: str) -> tuple[bool, str | None]:
+    """Read the answer to "Continue it? [Y/n]".
+
+    Returns (continue the unfinished session, a line to use as the first entry or None).
+    Only "n"/"no" starts fresh. Anything that is not a yes/no answer is kept as the first
+    entry of the resumed session, so a sentence typed at the question is never lost.
+    """
+    a = answer.strip().lower()
+    if a in ("n", "no"):
+        return False, None
+    return True, None if a in YES_NO else answer.strip()
+
+
+def interactive(journal: Journal, opener: str, first_line: str | None = None) -> int:
     read = make_reader(journal)
     where = "autosaved after every reply" if journal.settings.get("auto_save_journal") else "saved when you type /save"
     print(f"Inkwell {__version__} - {MODE_NAMES[journal.session.mode]} mode. Your entry is {where}. /help for commands.\n")
     print(f"Inkwell: {opener}\n")
     while True:
         try:
-            line, signals = read("> ")
+            if first_line is not None:
+                line, signals, first_line = first_line, None, None
+                print(f"> {line}")
+            else:
+                line, signals = read("> ")
         except EOFError:
             line, signals = "/quit", None
         except KeyboardInterrupt:
@@ -359,10 +379,12 @@ def main(argv: list[str] | None = None) -> int:
         if pending and sys.stdin.isatty():
             last = pending[0]
             ans = input(f"You have an unfinished entry from {last['updated'][:16].replace('T', ' ')} "
-                        f"({last['turns']} entries). Continue it? [Y/n] ").strip().lower()
-            if ans != "n":
+                        f"({last['turns']} entries). Continue it? [Y/n] ")
+            carry_on, first_line = resume_answer(ans)
+            if carry_on:
                 journal.open(last["id"])
                 opener = "Welcome back. Pick up wherever you like."
+            return interactive(journal, opener, first_line)
     return interactive(journal, opener)
 
 

@@ -260,3 +260,34 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
   - Rust: **19 pass**, and clippy -D warnings is clean.
   - TypeScript: **39 pass**, and tsc --strict is clean. The standalone page is 96,198 bytes and up to date.
 - The CI steps were replayed locally in a clean copy of the tree (fresh venv, `npm ci`, rosetta downloaded and checksum-verified), and all passed. The workflow has not run on GitHub, because nothing has been pushed.
+
+## Entry 12 — Release-readiness pass (December 16, 2026)
+
+**Checked:** a clean export of HEAD (`git archive`) built and tested from scratch; the cross-language parity
+suite; manual smoke tests of the Python, Rust, TypeScript and SCRAWL terminal journals on a pseudo-terminal,
+the three local web servers, and the standalone page in headless Chrome; rustfmt, clippy and Code Cleaner;
+the README quickstarts as written; LICENSE, AUTHORS, CHANGELOG and CI.
+
+**Fixed:**
+- Resume question "Continue it? [Y/n]": a sentence typed there was discarded in Python, Rust and TypeScript.
+  Only `n`/`no` now starts fresh; any other non-yes/no answer continues the session and is kept as the next entry.
+- The SCRAWL edition never offered to resume an unfinished session. It now does, using the same rule.
+- Ctrl+C: TypeScript printed `inkwell-ts: readline was closed` (exit 1) and, with autosave off, lost entries
+  since the last `/save`. Rust died on SIGINT with the same loss when autosave was off. Both now leave like
+  `/quit`. Rust installs a SIGINT flag through the C library `signal()` and reads the terminal with `poll()`
+  and `read()`, because Rust's stdin retries interrupted reads.
+- rustfmt: the Rust sources were not formatted (165 places). They are now formatted, `cargo fmt --check` is
+  clean, and CI runs it. One reviewed Code Cleaner suppression moved onto its line with `#[rustfmt::skip]`.
+- README: `pip install -e .` fails on this and other modern systems outside a virtual environment
+  ("externally managed"), and one line used `|` between commands as if it were a list. The quickstart now
+  creates a `.venv` and shows the no-install command.
+- Added `CHANGELOG.md`.
+
+**Measured after the fixes:**
+- Python 77 tests pass (3.13 and 3.10); Rust 19 pass, clippy `-D warnings` and `cargo fmt --check` clean;
+  TypeScript 40 pass, `tsc --strict` clean; ruff and mypy --strict clean.
+- Parity: 17/17 sessions in all four versions; 12,503/12,503 SCRAWL VM cases agree four ways; interop exports identical.
+- Code Cleaner hunt: 0 proven bugs, 145 static warnings (was 142; the new CLI code adds complexity/length warnings).
+  analyze: 615 issues (26 high, 65 medium, 524 low), up from 593. The 3 new high findings are the `unsafe` blocks
+  of the Rust Ctrl+C handler (C library calls); the rest are the previously triaged complexity, test-spawn and
+  false-positive findings.

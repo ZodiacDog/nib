@@ -16,7 +16,9 @@ pub fn check_window(window: &str) -> Result<(), String> {
     if WINDOWS.contains(&window) {
         Ok(())
     } else {
-        Err(format!("unknown context window '{window}'; choose 300, 1000 or open"))
+        Err(format!(
+            "unknown context window '{window}'; choose 300, 1000 or open"
+        ))
     }
 }
 
@@ -50,7 +52,11 @@ impl ContextView {
         Ok(ContextView {
             window: window.to_string(),
             open,
-            span: if open { RECENT_WORDS } else { window.parse().map_err(|_| "bad window".to_string())? },
+            span: if open {
+                RECENT_WORDS
+            } else {
+                window.parse().map_err(|_| "bad window".to_string())?
+            },
             lo: 0,
             words: 0,
             turn_words: Vec::new(),
@@ -64,7 +70,10 @@ impl ContextView {
         self.turn_words.push(words);
         self.turn_concepts.push(concepts.to_vec());
         for c in concepts {
-            self.recent.entry(c.clone()).or_default().push_back(t as i64);
+            self.recent
+                .entry(c.clone())
+                .or_default()
+                .push_back(t as i64);
         }
         self.words += words;
         while self.lo < t && self.words - self.turn_words[self.lo] >= self.span {

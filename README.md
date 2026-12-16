@@ -33,14 +33,27 @@ or exported in another.
 
 ### Python (3.10+)
 
+Open a terminal in the Inkwell folder. Nothing needs installing if you use the second line:
+
 ```bash
-pip install -e .              # or run without installing: PYTHONPATH=python python3 -m inkwell
+python3 -m venv .venv && . .venv/bin/activate && pip install -e .   # optional: adds the "inkwell" command
+PYTHONPATH=python python3 -m inkwell                                # no install: start the journal
+```
+
+Once installed, the commands are:
+
+```bash
 inkwell                        # the journal in your terminal (offers to resume an unfinished session)
 inkwell serve                  # the web journal on 127.0.0.1, opens your browser
 inkwell new --mode feynman     # modes: mirror, feynman, flesh_out
-inkwell list | open ID | export ID --format md|json | analytics [--csv] | library
+inkwell list                   # saved sessions (then: inkwell open ID, inkwell export ID --format md)
+inkwell analytics --csv        # saved session insights, if you turned Analytics on
 inkwell settings context_window open      # 300, 1000 or open
 ```
+
+On macOS and Linux, `python3` is the command; on Windows use `py` instead, and `set PYTHONPATH=python`.
+Modern Linux and macOS Pythons refuse `pip install` outside a virtual environment, which is why the
+install line creates `.venv` first.
 
 ### Rust (1.70+, zero dependencies)
 
@@ -79,6 +92,10 @@ python3 scrawl/check_scrawl.py --rust rust/target/release/inkwell-rs --ts ts/src
 Type normally to write. In any terminal version, `/help` lists the commands: `/save`, `/mode NAME`,
 `/window 300|1000|open`, `/map`, `/settings`, `/set NAME on|off`, `/analytics`, `/export md|json`,
 `/new` and `/quit`. The web versions have the same controls as buttons and a Settings drawer.
+
+When you come back to an unfinished session, Inkwell asks "Continue it? [Y/n]". Enter or `y` continues,
+`n` starts fresh. If you type your next sentence there instead, Inkwell continues the session and keeps
+that sentence as your next entry. Ctrl+C leaves the same way `/quit` does, in all four terminal versions.
 
 ## How we know the four versions agree
 
@@ -128,5 +145,10 @@ tsc --strict are all clean. GitHub Actions (`.github/workflows/ci.yml`) runs all
   so use Save to keep a file. Private windows may not keep anything between visits.
 - **Not an AI and not therapy.** Inkwell matches patterns and asks questions. It doesn't understand what you
   write, and it isn't a substitute for professional help.
+- **Rust and Ctrl+C:** the Rust terminal version catches Ctrl+C on Unix (Linux, macOS) so it can save before
+  leaving. On Windows it keeps the default behaviour, and Ctrl+C ends it at once; with autosave on (the
+  default) everything up to the last reply is already saved.
+- **SCRAWL edition commands:** it runs the interactive journal and `replay`. Commands such as `list`,
+  `export` and `settings` are run with the Python version, which shares the same journal folder.
 - The CI workflow has been checked locally step by step but has not yet run on GitHub, because the repository
   hasn't been published.

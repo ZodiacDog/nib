@@ -22,7 +22,15 @@ pub fn normalize(text: &str) -> String {
 }
 
 pub fn lower_ascii(text: &str) -> String {
-    text.chars().map(|c| if c.is_ascii_uppercase() { c.to_ascii_lowercase() } else { c }).collect()
+    text.chars()
+        .map(|c| {
+            if c.is_ascii_uppercase() {
+                c.to_ascii_lowercase()
+            } else {
+                c
+            }
+        })
+        .collect()
 }
 
 pub fn is_word_char(c: char) -> bool {
@@ -36,7 +44,10 @@ pub fn is_word_char(c: char) -> bool {
 pub fn tokenize(text: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
-    for c in lower_ascii(&normalize(text)).chars().chain(std::iter::once(' ')) {
+    for c in lower_ascii(&normalize(text))
+        .chars()
+        .chain(std::iter::once(' '))
+    {
         if is_word_char(c) {
             cur.push(c);
             continue;
@@ -68,7 +79,11 @@ pub fn clauses(text: &str) -> Vec<Clause> {
             cur.clear();
             if !raw.is_empty() {
                 let tokens = tokenize(&raw);
-                out.push(Clause { text: raw, question: c == '?', tokens });
+                out.push(Clause {
+                    text: raw,
+                    question: c == '?',
+                    tokens,
+                });
             }
         } else {
             cur.push(c);
@@ -82,7 +97,9 @@ pub fn scan(tokens: &[String], markers: &[Vec<String>]) -> Vec<(usize, usize)> {
     let mut hits = Vec::new();
     let mut i = 0;
     while i < tokens.len() {
-        let found = markers.iter().position(|p| !p.is_empty() && tokens.len() >= i + p.len() && tokens[i..i + p.len()] == p[..]);
+        let found = markers.iter().position(|p| {
+            !p.is_empty() && tokens.len() >= i + p.len() && tokens[i..i + p.len()] == p[..]
+        });
         match found {
             Some(m) => {
                 hits.push((i, m));
@@ -137,8 +154,14 @@ impl Lexicon {
 }
 
 pub fn reflect_tokens(tokens: &[String], lex: &Lexicon) -> Vec<String> {
-    let mapped: Vec<String> = tokens.iter().map(|t| lex.reflections.get(t).cloned().unwrap_or_else(|| t.clone())).collect();
-    let skip = mapped.iter().take_while(|t| lex.fillers.contains(*t)).count();
+    let mapped: Vec<String> = tokens
+        .iter()
+        .map(|t| lex.reflections.get(t).cloned().unwrap_or_else(|| t.clone()))
+        .collect();
+    let skip = mapped
+        .iter()
+        .take_while(|t| lex.fillers.contains(*t))
+        .count();
     mapped[skip..].to_vec()
 }
 
@@ -154,7 +177,10 @@ pub fn concepts_of(tokens: &[String], lex: &Lexicon) -> Vec<String> {
             continue;
         }
         let t = tok.strip_suffix("'s").unwrap_or(tok);
-        if t.chars().count() < 3 || lex.stopwords.contains(t) || t.chars().all(|c| c.is_ascii_digit()) {
+        if t.chars().count() < 3
+            || lex.stopwords.contains(t)
+            || t.chars().all(|c| c.is_ascii_digit())
+        {
             continue;
         }
         if !out.iter().any(|o| o == t) {
@@ -213,9 +239,15 @@ pub fn analyze(text: &str, lex: &Lexicon) -> Analysis {
     }
     Analysis {
         word_count: tokens.len(),
-        hedge: hedges.first().map(|h| lex.hedges[h.1].clone()).unwrap_or_default(),
+        hedge: hedges
+            .first()
+            .map(|h| lex.hedges[h.1].clone())
+            .unwrap_or_default(),
         hedge_count: hedges.len(),
-        absolute: absolutes.first().map(|h| lex.absolutes[h.1].clone()).unwrap_or_default(),
+        absolute: absolutes
+            .first()
+            .map(|h| lex.absolutes[h.1].clone())
+            .unwrap_or_default(),
         absolute_count: absolutes.len(),
         tension: tail(&cls, &lex.contrast_toks, lex),
         cause: tail(&cls, &lex.cause_toks, lex),
@@ -234,9 +266,18 @@ mod tests {
 
     #[test]
     fn tokenizer_rules() {
-        assert_eq!(tokenize("Hello, WORLD! It\u{2019}s 2026."), vec!["hello", "world", "it's", "2026"]);
-        assert_eq!(tokenize("'quoted' -- dashes\u{2014}here"), vec!["quoted", "dashes", "here"]);
-        assert_eq!(tokenize("caf\u{e9} \u{c9}COLE"), vec!["caf\u{e9}", "\u{c9}cole"]);
+        assert_eq!(
+            tokenize("Hello, WORLD! It\u{2019}s 2026."),
+            vec!["hello", "world", "it's", "2026"]
+        );
+        assert_eq!(
+            tokenize("'quoted' -- dashes\u{2014}here"),
+            vec!["quoted", "dashes", "here"]
+        );
+        assert_eq!(
+            tokenize("caf\u{e9} \u{c9}COLE"),
+            vec!["caf\u{e9}", "\u{c9}cole"]
+        );
         assert_eq!(tokenize("emoji \u{1F605} gone"), vec!["emoji", "gone"]);
         assert!(tokenize("").is_empty());
         assert!(!is_word_char('\u{d7}') && is_word_char('\u{e9}'));

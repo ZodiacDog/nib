@@ -7,7 +7,16 @@ use crate::json::Json;
 use crate::text::Lexicon;
 use std::collections::HashMap;
 
-pub const SLOTS: [&str; 8] = ["concept", "reflected", "question", "thread", "hedge", "absolute", "tension", "cause"];
+pub const SLOTS: [&str; 8] = [
+    "concept",
+    "reflected",
+    "question",
+    "thread",
+    "hedge",
+    "absolute",
+    "tension",
+    "cause",
+];
 pub const BUNDLED: &str = include_str!("../../library/prompts.json");
 
 #[derive(Debug, Clone)]
@@ -49,13 +58,22 @@ impl Library {
         if data.get("format").and_then(Json::as_str) != Some("inkwell-library/1") {
             return Err("not an inkwell-library/1 file".into());
         }
-        let fams = data.get("families").and_then(Json::as_array).ok_or("missing families")?;
+        let fams = data
+            .get("families")
+            .and_then(Json::as_array)
+            .ok_or("missing families")?;
         let mut families = Vec::new();
         for (pos, fam) in fams.iter().enumerate() {
             if fam.get("id").and_then(Json::as_i64) != Some(pos as i64) {
-                return Err(format!("family ids must be 0..11 in order (bad id at {pos})"));
+                return Err(format!(
+                    "family ids must be 0..11 in order (bad id at {pos})"
+                ));
             }
-            let key = fam.get("key").and_then(Json::as_str).ok_or("family key")?.to_string();
+            let key = fam
+                .get("key")
+                .and_then(Json::as_str)
+                .ok_or("family key")?
+                .to_string();
             let templates: Vec<Template> = fam
                 .get("templates")
                 .map(Json::str_list)
@@ -65,7 +83,11 @@ impl Library {
                 .map(|(i, t)| Template {
                     family: pos,
                     index: i,
-                    slots: SLOTS.iter().copied().filter(|s| t.contains(&format!("{{{s}}}"))).collect(),
+                    slots: SLOTS
+                        .iter()
+                        .copied()
+                        .filter(|s| t.contains(&format!("{{{s}}}")))
+                        .collect(),
                     id: format!("{key}/{i:02}"),
                     text: t,
                 })
@@ -75,8 +97,16 @@ impl Library {
             }
             families.push(Family {
                 id: pos,
-                label: fam.get("label").and_then(Json::as_str).unwrap_or("").to_string(),
-                purpose: fam.get("purpose").and_then(Json::as_str).unwrap_or("").to_string(),
+                label: fam
+                    .get("label")
+                    .and_then(Json::as_str)
+                    .unwrap_or("")
+                    .to_string(),
+                purpose: fam
+                    .get("purpose")
+                    .and_then(Json::as_str)
+                    .unwrap_or("")
+                    .to_string(),
                 key,
                 templates,
             });
@@ -104,10 +134,22 @@ impl Library {
             }
         }
         Ok(Library {
-            version: data.get("version").and_then(Json::as_str).unwrap_or("").to_string(),
+            version: data
+                .get("version")
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_string(),
             families,
             openers,
-            lexicon: Lexicon::new(list("stopwords"), list("hedges"), list("absolutes"), list("contrasts"), list("causes"), list("fillers"), refl),
+            lexicon: Lexicon::new(
+                list("stopwords"),
+                list("hedges"),
+                list("absolutes"),
+                list("contrasts"),
+                list("causes"),
+                list("fillers"),
+                refl,
+            ),
         })
     }
 
@@ -117,8 +159,13 @@ impl Library {
 
     /// --library PATH, then $INKWELL_LIBRARY, then the copy built into the binary.
     pub fn load(path: Option<&str>) -> Result<Library, String> {
-        let p = path.map(str::to_string).or_else(|| std::env::var("INKWELL_LIBRARY").ok().filter(|s| !s.is_empty()));
+        let p = path.map(str::to_string).or_else(|| {
+            std::env::var("INKWELL_LIBRARY")
+                .ok()
+                .filter(|s| !s.is_empty())
+        });
         match p {
+            #[rustfmt::skip] // keeps the reviewed-finding comment on the line Code Cleaner checks
             Some(p) => Library::parse(&std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}"))?), // code-cleaner: ignore[RS-TAINT-PATH] reviewed: --library / INKWELL_LIBRARY is the user choosing their own prompts file
             None => Library::parse(BUNDLED),
         }
