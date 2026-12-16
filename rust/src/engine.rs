@@ -7,6 +7,7 @@ use crate::json::Json;
 use crate::library::{Library, Template};
 use crate::policy as p;
 use crate::text::{analyze, Analysis};
+use crate::window::{check_window, ContextView, DEFAULT_WINDOW};
 use std::collections::{HashMap, HashSet};
 
 pub const SIGNAL_KEYS: [&str; 4] = ["pause_before_start_ms", "typing_wpm", "edit_ratio_pct", "burst_pause_count"];
@@ -85,8 +86,11 @@ pub struct Session {
     pub seed: u32,
     pub start_mode: String,
     pub mode: String,
-    /// concept -> [turns mentioned, first turn, last turn]
+    /// whole session: concept -> [turns mentioned, first turn, last turn]
     pub graph: HashMap<String, [i64; 3]>,
+    pub start_window: String,
+    pub window: String,
+    pub view: ContextView,
     pub bridged: HashSet<String>,
     pub used: Vec<HashSet<usize>>,
     pub last_family: i64,
@@ -99,6 +103,11 @@ pub struct Session {
 
 impl Session {
     pub fn new(lib: Library, seed: u32, mode: &str) -> Result<Session, String> {
+        Session::with_window(lib, seed, mode, DEFAULT_WINDOW)
+    }
+
+    pub fn with_window(lib: Library, seed: u32, mode: &str, window: &str) -> Result<Session, String> {
+        check_window(window)?;
         if !p::MODES.contains(&mode) {
             return Err(format!("unknown mode '{mode}'; choose mirror, feynman or flesh_out"));
         }
@@ -108,6 +117,9 @@ impl Session {
             start_mode: mode.to_string(),
             mode: mode.to_string(),
             graph: HashMap::new(),
+            start_window: window.to_string(),
+            window: window.to_string(),
+            view: ContextView::new(window)?,
             bridged: HashSet::new(),
             used: vec![HashSet::new(); 12],
             last_family: p::NO_FAMILY,
@@ -138,14 +150,55 @@ impl Session {
         Ok(self.opener_for(mode))
     }
 
+    /// Change how far back the engine looks. The view is rebuilt once from the turns; nothing is deleted.
+    pub fn set_window(&mut self, window: &str) -> Result<(), String> {
+        check_window(window)?;
+        if window == self.window {
+            return Ok(());
+        }
+        self.window = window.to_string();
+        self.view = ContextView::new(window)?;
+        for t in &self.turns {
+            self.view.add(&t.analysis.concepts, t.analysis.word_count as i64);
+        }
+        self.events.push(Json::obj(vec![("type", Json::s("window")), ("window", Json::s(window))]));
+        Ok(())
+    }
+
+    /// Concepts in view as (concept, count, first, last), strongest first.
+    pub fn ranked(&self) -> Vec<(String, i64, i64, i64)> {
+        let mut rows: Vec<(i64, i64, String, i64, i64)> = self
+            .view
+            .pool(&self.graph)
+            .into_iter()
+            .map(|c| {
+                let (n, score, first, last) = self.view.stats(&self.graph, &c);
+                (-score, first, c, n, last)
+            })
+            .collect();
+        rows.sort();
+        rows.into_iter().map(|(_, first, c, n, last)| (c, n, first, last)).collect()
+    }
+
     fn dropped_thread(&self, current: &[String], t: i64) -> String {
-        self.graph
-            .iter()
-            .filter(|(c, g)| !current.contains(c) && g[0] >= 2 && g[2] <= t - 2 && !self.bridged.contains(*c))
-            .map(|(c, g)| (-g[0], g[1], c.clone()))
-            .min()
-            .map(|x| x.2)
-            .unwrap_or_default()
+        let mut best: Option<(i64, i64, String)> = None;
+        for c in self.view.pool(&self.graph) {
+            let (count, score, first, last) = self.view.stats(&self.graph, &c);
+            let ok = p::thread_gate(
+                p::cap(count, p::CAP),
+                p::cap(t - last, p::CAP),
+                i64::from(self.view.in_view(&c)),
+                i64::from(self.bridged.contains(&c)),
+                i64::from(current.contains(&c)),
+            );
+            if ok == 1 {
+                let key = (-score, first, c);
+                if best.as_ref().map_or(true, |b| key < *b) {
+                    best = Some(key);
+                }
+            }
+        }
+        best.map(|b| b.2).unwrap_or_default()
     }
 
     pub fn turn(&mut self, text: &str, signals: Option<Signals>) -> &Turn {
@@ -168,14 +221,20 @@ impl Session {
                     g[0] += 1;
                     g[2] = t;
                     revisit.push(c.clone());
+                    if self.view.open {
+                        // Open: a bridged thread may come back once recent text touches it again
+                        self.bridged.remove(c);
+                    }
                 }
             }
         }
+        self.view.add(&a.concepts, wc);
         let mut concept = String::new();
         let mut best = -1;
         for c in &a.concepts {
-            if self.graph[c][0] > best {
-                best = self.graph[c][0];
+            let score = self.view.stats(&self.graph, c).1;
+            if score > best {
+                best = score;
                 concept = c.clone();
             }
         }
@@ -301,9 +360,16 @@ impl Session {
 
     /// Rebuild a session from its saved events (resume keeps concept and thread memory).
     pub fn replay(lib: Library, seed: u32, start_mode: &str, events: &[Json]) -> Result<Session, String> {
-        let mut s = Session::new(lib, seed, start_mode)?;
+        Session::replay_with_window(lib, seed, start_mode, DEFAULT_WINDOW, events)
+    }
+
+    pub fn replay_with_window(lib: Library, seed: u32, start_mode: &str, start_window: &str, events: &[Json]) -> Result<Session, String> {
+        let mut s = Session::with_window(lib, seed, start_mode, start_window)?;
         for e in events {
             match e.get("type").and_then(Json::as_str) {
+                Some("window") => {
+                    s.set_window(e.get("window").and_then(Json::as_str).unwrap_or(""))?;
+                }
                 Some("mode") => {
                     s.set_mode(e.get("mode").and_then(Json::as_str).unwrap_or(""))?;
                 }

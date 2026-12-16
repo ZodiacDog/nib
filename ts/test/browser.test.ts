@@ -50,6 +50,9 @@ test("browser backend: open a downloaded file, settings persist, insights stay o
   assert.equal((await b.state()).session.entries[0].text, "Fences, gates, and the old barn.");
   await assert.rejects(b.analytics(), /insights are off/);
   await b.setSetting("analytics_mode", true);
+  assert.deepStrictEqual(await b.setWindow("300"), { window: "300" });
+  assert.equal(kv.getItem("inkwell:context_window"), "300");
+  await assert.rejects(b.setWindow("5"), /unknown context window/);
   assert.equal(JSON.parse(kv.getItem("inkwell:settings")!).analytics_mode, true);
   assert.equal((await b.analytics()).summary.turns, 1);
   await assert.rejects(b.importFile("{\"format\": \"nope\"}"), /not an Inkwell session file/);
@@ -115,6 +118,14 @@ test("standalone page in headless Chrome: write, Ctrl+S saves and downloads, rel
     await evaluate("document.querySelector('#resume button').click()");
     await sleep(300);
     assert.match(await evaluate("document.getElementById('journal').textContent"), /old barn and the orchard/);
+    // Settings: the context window select changes how far back Inkwell looks and is remembered by the browser
+    await evaluate("document.querySelector('[data-panel=settings]').click()");
+    await sleep(200);
+    assert.match(await evaluate("document.getElementById('panelBody').textContent"), /How far back Inkwell looks/);
+    await evaluate("(() => { const s = document.querySelector('#panelBody select'); s.value = 'open'; s.dispatchEvent(new Event('change')); })()");
+    await sleep(200);
+    assert.match(await evaluate("document.getElementById('status').textContent"), /this whole session/);
+    assert.equal(await evaluate("localStorage.getItem('inkwell:context_window')"), "open");
     ws.close();
   } finally {
     chrome.kill();

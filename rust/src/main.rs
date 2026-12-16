@@ -16,13 +16,14 @@ const HELP: &str = "Just write, and press Enter. Inkwell asks back. Commands:
   /mode NAME       switch listening mode: mirror, feynman or flesh_out
   /map             your Reflection Map: what you kept coming back to
   /settings        see settings;  /set NAME on|off  to change one
+  /window 300|1000|open   how far back Inkwell looks (your journal keeps everything)
   /analytics       session insights (when 'Keep session insights' is on)
   /export md|json  write this session to a file in the current folder
   /new             start a fresh session
   /help            this help;  /quit  save and leave";
 
 const USAGE: &str = "usage: inkwell-rs [--library PATH] [new [--mode M] | open SESSION | list | serve [--port N] [--max-requests N] |
-                   replay SCRIPT | policy-table | export SESSION [--format md|json] | analytics [--csv] | settings [NAME on|off] | library]";
+                   replay SCRIPT | policy-table | export SESSION [--format md|json] | analytics [--csv] | settings [NAME on|off | context_window 300|1000|open] | library]";
 
 fn read_line(input: &mut impl BufRead) -> Option<String> {
     let mut s = String::new();
@@ -77,10 +78,11 @@ fn print_analytics(j: &Journal) {
     println!();
 }
 
-fn print_settings(settings: &storage::Settings) {
+fn print_settings(settings: &storage::Settings, window: &str) {
     for (i, k) in storage::SETTING_KEYS.iter().enumerate() {
         println!("  [{}] {:<19} {}: {}", if settings.0[i] { "on " } else { "off" }, k, storage::SETTING_LABELS[i], storage::SETTING_HELP[i]);
     }
+    println!("  [{:>4}] context_window      {}: {}", window, storage::WINDOW_LABEL, storage::WINDOW_HELP);
 }
 
 fn badge_line(j: &Journal, t: &inkwell::engine::Turn) {
@@ -151,8 +153,8 @@ fn interactive(j: &mut Journal, opener: &str) -> Result<(), String> {
                 "map" => print_map(j),
                 "settings" => {
                     println!();
-                    print_settings(&j.settings);
-                    println!("\nChange one with: /set NAME on|off\n");
+                    print_settings(&j.settings, &j.session.window);
+                    println!("\nChange one with: /set NAME on|off   or   /window 300|1000|open\n");
                 }
                 "set" => {
                     if args.len() != 2 || !storage::SETTING_KEYS.contains(&args[0]) || !["on", "off"].contains(&args[1]) {
@@ -161,6 +163,15 @@ fn interactive(j: &mut Journal, opener: &str) -> Result<(), String> {
                     }
                     j.set_setting(args[0], args[1] == "on")?;
                     println!("{} is now {}.\n", args[0], args[1]);
+                }
+                "window" => {
+                    let w = args.first().map(|a| a.to_lowercase()).unwrap_or_default();
+                    if !inkwell::window::WINDOWS.contains(&w.as_str()) {
+                        println!("Context window is {}. {}\nUsage: /window 300|1000|open\n", j.session.window, storage::WINDOW_HELP);
+                        continue;
+                    }
+                    j.set_window(&w)?;
+                    println!("Inkwell now looks at {}. Your journal still keeps every word.\n", inkwell::window::window_label(&j.session.window));
                 }
                 "analytics" => print_analytics(j),
                 "export" => {
@@ -219,7 +230,7 @@ fn run(args: Vec<String>) -> Result<i32, String> {
             Ok(0)
         }
         "policy-table" => {
-            // stdin: {"cadence": [[8 ints]], "guard": [[5]], "policy": [[13]], "pick": [[r, n]]}
+            // stdin: {"cadence": [[8 ints]], "guard": [[5]], "policy": [[13]], "pick": [[r, n]], "gate": [[5]]}
             // stdout: the same keys with one result per row (used by scrawl/check_scrawl.py)
             let mut input = String::new();
             std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|e| e.to_string())?;
@@ -244,6 +255,7 @@ fn run(args: Vec<String>) -> Result<i32, String> {
                         .collect::<Vec<_>>(),
                 ),
             ));
+            out.push(("gate", Json::ints(&rows("gate").iter().filter(|r| r.len() == 5).map(|r| p::thread_gate(r[0], r[1], r[2], r[3], r[4])).collect::<Vec<_>>())));
             out.push(("pick", Json::ints(&rows("pick").iter().filter(|r| r.len() == 2 && r[1] > 0).map(|r| p::pick_index(r[0], r[1])).collect::<Vec<_>>())));
             println!("{}", Json::obj(out).to_compact());
             Ok(0)
@@ -297,14 +309,24 @@ fn run(args: Vec<String>) -> Result<i32, String> {
             let mut s = storage::load_settings();
             if let Some(name) = rest.get(1) {
                 let value = rest.get(2).map(String::as_str);
-                if !storage::SETTING_KEYS.contains(&name.as_str()) || !matches!(value, Some("on") | Some("off")) {
-                    println!("Usage: inkwell-rs settings NAME on|off");
-                    return Ok(2);
+                if name == "context_window" {
+                    match value {
+                        Some(w) if inkwell::window::WINDOWS.contains(&w) => storage::save_window(w)?,
+                        _ => {
+                            println!("Usage: inkwell-rs settings context_window 300|1000|open");
+                            return Ok(2);
+                        }
+                    }
+                } else {
+                    if !storage::SETTING_KEYS.contains(&name.as_str()) || !matches!(value, Some("on") | Some("off")) {
+                        println!("Usage: inkwell-rs settings NAME on|off   or   inkwell-rs settings context_window 300|1000|open");
+                        return Ok(2);
+                    }
+                    s.set(name, value == Some("on"))?;
+                    storage::save_settings(&s).map_err(|e| e.to_string())?;
                 }
-                s.set(name, value == Some("on"))?;
-                storage::save_settings(&s).map_err(|e| e.to_string())?;
             }
-            print_settings(&s);
+            print_settings(&s, &storage::load_window());
             Ok(0)
         }
         "serve" => {

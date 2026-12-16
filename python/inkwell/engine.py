@@ -10,12 +10,74 @@ A saved session is rebuilt by replaying its events, so resume restores concept a
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
 from . import policy as P
 from .library import Library, Template
 from .text import Analysis, analyze
+
+WINDOWS = ("300", "1000", "open")
+DEFAULT_WINDOW = "1000"
+RECENT_WORDS = 1000  # Open mode: how far back counts as "recent" for weighting and resurfacing threads
+
+
+def check_window(window: str) -> str:
+    if window not in WINDOWS:
+        raise ValueError(f"unknown context window {window!r}; choose 300, 1000 or open")
+    return window
+
+
+class ContextView:
+    """What the engine looks at: the last N words (300 or 1,000), or in Open mode the whole current session
+    with the last 1,000 words weighted double. A turn is in view when any of its words is among the last N.
+
+    Incremental: each turn is added once and evicted once, so a turn costs O(its concepts) amortized.
+    It never touches the saved journal, which always keeps every entry.
+    """
+
+    def __init__(self, window: str) -> None:
+        self.window = check_window(window)
+        self.open = window == "open"
+        self.span = RECENT_WORDS if self.open else int(window)
+        self.lo = 0  # first turn in view
+        self.words = 0  # words in turns lo..last
+        self.turn_words: list[int] = []
+        self.turn_concepts: list[list[str]] = []
+        self.recent: dict[str, deque[int]] = {}  # concept -> turns in view that mention it, oldest first
+
+    def add(self, concepts: list[str], words: int) -> None:
+        t = len(self.turn_words)
+        self.turn_words.append(words)
+        self.turn_concepts.append(concepts)
+        for c in concepts:
+            self.recent.setdefault(c, deque()).append(t)
+        self.words += words
+        while self.lo < t and self.words - self.turn_words[self.lo] >= self.span:
+            for c in self.turn_concepts[self.lo]:
+                q = self.recent[c]
+                q.popleft()
+                if not q:
+                    del self.recent[c]
+            self.words -= self.turn_words[self.lo]
+            self.lo += 1
+
+    def pool(self, graph: dict[str, list[int]]) -> list[str]:
+        return list(graph) if self.open else list(self.recent)
+
+    def stats(self, graph: dict[str, list[int]], c: str) -> tuple[int, int, int, int]:
+        """(count, score, first turn, last turn) as the engine sees them."""
+        q = self.recent.get(c)
+        if self.open:
+            g = graph[c]
+            return g[0], g[0] + (len(q) if q else 0), g[1], g[2]
+        assert q is not None
+        return len(q), len(q), q[0], q[-1]
+
+    def map_start(self) -> int:
+        return 0 if self.open else self.lo
+
 
 SIGNAL_KEYS = ("pause_before_start_ms", "typing_wpm", "edit_ratio_pct", "burst_pause_count")
 
@@ -75,7 +137,8 @@ class Turn:
 
 
 class Session:
-    def __init__(self, library: Library, seed: int, mode: str = "mirror", decider: P.Decider | None = None) -> None:
+    def __init__(self, library: Library, seed: int, mode: str = "mirror", decider: P.Decider | None = None,
+                 window: str = DEFAULT_WINDOW) -> None:
         if mode not in P.MODES:
             raise ValueError(f"unknown mode {mode!r}; choose mirror, feynman or flesh_out")
         self.lib = library
@@ -83,7 +146,10 @@ class Session:
         self.seed = seed & 0xFFFFFFFF
         self.start_mode = mode
         self.mode = mode
-        self.graph: dict[str, list[int]] = {}  # concept -> [turn count, first turn, last turn]
+        self.graph: dict[str, list[int]] = {}  # whole session: concept -> [turn count, first turn, last turn]
+        self.start_window = check_window(window)
+        self.window = window
+        self.view = ContextView(window)
         self.bridged: set[str] = set()
         self.used: list[set[int]] = [set() for _ in range(12)]
         self.last_family = P.NO_FAMILY
@@ -105,10 +171,34 @@ class Session:
             self.events.append({"type": "mode", "mode": mode})
         return self.opener_for(mode)
 
+    def set_window(self, window: str) -> None:
+        """Change how far back the engine looks. The view is rebuilt once from the turns; nothing is deleted."""
+        check_window(window)
+        if window == self.window:
+            return
+        self.window = window
+        self.view = ContextView(window)
+        for turn in self.turns:
+            self.view.add(turn.analysis.concepts, turn.analysis.word_count)
+        self.events.append({"type": "window", "window": window})
+
+    def ranked(self) -> list[tuple[str, int, int, int]]:
+        """Concepts in view as (concept, count, first, last), strongest first."""
+        rows = [(c, *self.view.stats(self.graph, c)) for c in self.view.pool(self.graph)]
+        rows.sort(key=lambda r: (-r[2], r[3], r[0]))
+        return [(c, n, first, last) for c, n, _, first, last in rows]
+
     def dropped_thread(self, current: list[str], t: int) -> str:
-        cands = [(-g[0], g[1], c) for c, g in self.graph.items()
-                 if c not in current and g[0] >= 2 and g[2] <= t - 2 and c not in self.bridged]
-        return min(cands)[2] if cands else ""
+        here = set(current)
+        best: tuple[int, int, str] | None = None
+        for c in self.view.pool(self.graph):
+            count, score, first, last = self.view.stats(self.graph, c)
+            gate = [P.cap(count), P.cap(t - last), int(c in self.view.recent), int(c in self.bridged), int(c in here)]
+            if self.decide.thread_gate(gate):
+                key = (-score, first, c)
+                if best is None or key < best:
+                    best = key
+        return best[2] if best else ""
 
     def turn(self, text: str, signals: dict[str, Any] | None = None) -> Turn:
         t = len(self.turns)
@@ -128,10 +218,14 @@ class Session:
                 g[0] += 1
                 g[2] = t
                 revisit.append(c)
+                if self.view.open:  # Open: a bridged thread may come back once recent text touches it again
+                    self.bridged.discard(c)
+        self.view.add(a.concepts, a.word_count)
         concept, best = "", -1
         for c in a.concepts:
-            if self.graph[c][0] > best:
-                best, concept = self.graph[c][0], c
+            score = self.view.stats(self.graph, c)[1]
+            if score > best:
+                best, concept = score, c
         thread = self.dropped_thread(a.concepts, t)
 
         cad_in = [int(sig is not None)]
@@ -193,11 +287,13 @@ class Session:
 
     @classmethod
     def replay(cls, library: Library, seed: int, start_mode: str, events: list[dict[str, Any]],
-               decider: P.Decider | None = None) -> Session:
-        s = cls(library, seed, start_mode, decider)
+               decider: P.Decider | None = None, start_window: str = DEFAULT_WINDOW) -> Session:
+        s = cls(library, seed, start_mode, decider, start_window)
         for e in events:
             if e.get("type") == "mode":
                 s.set_mode(str(e["mode"]))
+            elif e.get("type") == "window":
+                s.set_window(str(e["window"]))
             elif e.get("type") == "turn":
                 if e.get("mode") and e["mode"] != s.mode:
                     s.set_mode(str(e["mode"]))

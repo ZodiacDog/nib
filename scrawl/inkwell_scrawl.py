@@ -8,9 +8,11 @@
   python3 scrawl/inkwell_scrawl.py replay SCRIPT   # the parity replay format, decided by SCRAWL
 
 SCRAWL is a register machine with no strings, so the Python host reads the text, keeps the journal
-and fills the templates. The four integer decisions that steer the conversation - the cadence state,
-the wrap-up guard, the next move and which template - are computed by cadence_classifier.scrawl,
-fatigue_guard.scrawl, move_policy.scrawl and template_pick.scrawl.
+and fills the templates; it also keeps the context-window index (300 / 1,000 words or Open), because
+counting words needs text. The five integer decisions that steer the conversation - the cadence state,
+the wrap-up guard, the next move, which template, and whether a concept may come back as a dropped
+thread - are computed by cadence_classifier.scrawl, fatigue_guard.scrawl, move_policy.scrawl,
+template_pick.scrawl and thread_gate.scrawl.
 """
 
 from __future__ import annotations
@@ -45,6 +47,9 @@ class ScrawlDecider(P.Decider):
 
     def pick(self, r: int, n: int) -> int:
         return self.vm.call("template_pick.scrawl", [r, n])[0]
+
+    def thread_gate(self, inputs: list[int]) -> int:
+        return self.vm.call("thread_gate.scrawl", inputs)[0]
 
 
 def main(argv: list[str]) -> int:

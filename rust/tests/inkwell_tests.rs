@@ -294,3 +294,86 @@ fn cli_binary() {
     assert_eq!(code, 0);
     assert!(out.starts_with("inkwell-rs 1."));
 }
+
+/// From scratch: turn j is in view when the words after it (through the last turn) are fewer than span.
+fn brute_view(wcs: &[i64], cons: &[Vec<String>], span: i64) -> std::collections::BTreeMap<String, Vec<i64>> {
+    let mut out = std::collections::BTreeMap::new();
+    for j in 0..wcs.len() {
+        if wcs[j + 1..].iter().sum::<i64>() < span {
+            for c in &cons[j] {
+                out.entry(c.clone()).or_insert_with(Vec::new).push(j as i64);
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn context_window_incremental_view_matches_from_scratch() {
+    use inkwell::window::ContextView;
+    let words = ["barn", "fence", "orchard", "winter", "research", "daughters", "engine", "music"];
+    let sizes = [0i64, 1, 3, 12, 40, 150, 400];
+    for span in ["300", "1000"] {
+        let mut v = ContextView::new(span).unwrap();
+        let (mut wcs, mut cons) = (Vec::new(), Vec::new());
+        let mut x: u32 = 12345;
+        for _ in 0..400 {
+            x = x.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            let wc = sizes[(x >> 8) as usize % sizes.len()];
+            let mut cs: Vec<String> = (0..words.len()).filter(|i| (x >> (i + 3)) & 3 == 0).map(|i| words[i].to_string()).collect();
+            cs.sort();
+            v.add(&cs, wc);
+            wcs.push(wc);
+            cons.push(cs);
+            let got: std::collections::BTreeMap<String, Vec<i64>> = v.recent.iter().map(|(k, q)| (k.clone(), q.iter().copied().collect())).collect();
+            assert_eq!(got, brute_view(&wcs, &cons, span.parse().unwrap()));
+        }
+    }
+    assert!(ContextView::new("50").is_err());
+}
+
+#[test]
+fn context_window_limits_the_engine_not_the_journal() {
+    let _g = ENV.lock().unwrap();
+    temp_home("window");
+    let mut s = Session::with_window(lib(), 5, "mirror", "300").unwrap();
+    s.turn("The orchard and the barn need work before winter.", None);
+    for _ in 0..40 {
+        s.turn("I keep writing about music and the lab and my daughters every evening after supper.", None);
+    }
+    assert!(!s.view.recent.contains_key("orchard"));
+    assert!(s.graph.contains_key("orchard"));
+    assert!(report::markdown(&s, "x", "y").contains("orchard"));
+    let mut j = Journal::new(lib(), storage::Settings::default());
+    assert_eq!(j.session.window, "1000");
+    for i in 0..30 {
+        j.turn(&format!("Entry {i}: the barn, the fence and the orchard all need attention before the first frost."), None).unwrap();
+    }
+    j.set_window("open").unwrap();
+    j.turn("The orchard again, and the barn.", None).unwrap();
+    assert_eq!(storage::load_window(), "open");
+    let data = storage::read_session(&j.id).unwrap();
+    assert_eq!(data.get("start_window").and_then(Json::as_str), Some("1000"));
+    assert_eq!(data.get("window").and_then(Json::as_str), Some("open"));
+    let mut k = Journal::new(lib(), storage::Settings::default());
+    k.open(&j.id).unwrap();
+    let replies = |j: &Journal| j.session.turns.iter().map(|t| t.reply.clone()).collect::<Vec<_>>();
+    assert_eq!(replies(&k), replies(&j));
+    assert_eq!(k.session.window, "open");
+    assert!(report::markdown(&k.session, &k.id, &k.created).contains("*Context window: this whole session.*"));
+    assert!(j.set_window("50").is_err());
+    let h = "127.0.0.1:9";
+    assert_eq!(web::route(&mut j, "POST", "/api/window", h, 9, Some("1"), r#"{"window": "300"}"#).code, 200);
+    assert_eq!(web::route(&mut j, "POST", "/api/window", h, 9, Some("1"), r#"{"window": "9"}"#).code, 400);
+    assert!(web::route(&mut j, "GET", "/api/state", h, 9, None, "").body.contains("How far back Inkwell looks"));
+    let home = temp_home("window-cli");
+    let (code, out) = cli(&home, &["new"], "A first line about the creek.\n/window\n/window 300\n/settings\n/quit\n");
+    assert_eq!(code, 0);
+    assert!(out.contains("Usage: /window 300|1000|open"));
+    assert!(out.contains("Inkwell now looks at 300 words."));
+    assert!(out.contains("[ 300] context_window"));
+    let (_, out) = cli(&home, &["settings", "context_window", "open"], "");
+    assert!(out.contains("[open] context_window"));
+    let (code, _) = cli(&home, &["settings", "context_window", "12"], "");
+    assert_eq!(code, 2);
+}

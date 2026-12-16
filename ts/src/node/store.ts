@@ -7,6 +7,7 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, rea
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { type AnalyticsStore, checkId, cleanSettings, DEFAULT_SETTINGS, parseSessionFile, type Settings, type Store } from "../journal.ts";
+import { checkWindow, DEFAULT_WINDOW, isWindow, type Window } from "../window.ts";
 
 export function home(): string {
   return process.env.INKWELL_HOME || join(homedir(), ".inkwell");
@@ -40,17 +41,29 @@ export class FileStore implements Store {
   get journalDir(): string { return join(this.root, "journal"); }
   get analyticsPath(): string { return join(this.root, "analytics.json"); }
 
-  loadSettings(): Settings {
-    const p = join(this.root, "config.json");
-    if (!existsSync(p)) return { ...DEFAULT_SETTINGS };
+  private config(): Record<string, unknown> {
     try {
-      return cleanSettings(JSON.parse(readFileSync(p, "utf8")));
+      const d = JSON.parse(readFileSync(join(this.root, "config.json"), "utf8"));
+      return d && typeof d === "object" ? d : {};
     } catch {
-      return { ...DEFAULT_SETTINGS };
+      return {};
     }
   }
+  private writeConfig(s: Settings, w: Window): void {
+    atomicWrite(join(this.root, "config.json"), JSON.stringify({ ...cleanSettings(s), context_window: w }, null, 2) + "\n");
+  }
+  loadSettings(): Settings {
+    return existsSync(join(this.root, "config.json")) ? cleanSettings(this.config()) : { ...DEFAULT_SETTINGS };
+  }
   saveSettings(s: Settings): void {
-    atomicWrite(join(this.root, "config.json"), JSON.stringify(cleanSettings(s), null, 2) + "\n");
+    this.writeConfig(s, this.loadWindow());
+  }
+  loadWindow(): Window {
+    const w = this.config().context_window;
+    return isWindow(w) ? w : DEFAULT_WINDOW;
+  }
+  saveWindow(w: Window): void {
+    this.writeConfig(this.loadSettings(), checkWindow(w));
   }
   writeSession(id: string, text: string): string {
     const p = join(this.sessionsDir, checkId(id) + ".json");

@@ -90,6 +90,7 @@ pub fn route(j: &mut Journal, method: &str, target: &str, host: &str, port: u16,
             }
         }
         "/api/mode" => j.set_mode(&s("mode")).map(|o| Json::obj(vec![("opener", Json::s(&o))])),
+        "/api/window" => j.set_window(&s("window")).map(|_| Json::obj(vec![("window", Json::s(&j.session.window))])),
         "/api/settings" => {
             let v = data.get("value").and_then(Json::as_bool).unwrap_or(false);
             j.set_setting(&s("key"), v).map(|_| Json::obj(vec![("settings", j.settings.to_json())]))

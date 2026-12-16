@@ -133,6 +133,12 @@ pub fn pick_index(r: i64, n: i64) -> i64 {
     r % n
 }
 
+/// 1 when a concept may come back as a dropped thread: seen in >= 2 entries, last seen >= 2 entries ago,
+/// inside the context window (or, in Open mode, touched by recent text), not bridged already, not in this entry.
+pub fn thread_gate(count: i64, age: i64, in_view: i64, bridged: i64, in_current: i64) -> i64 {
+    i64::from(count >= 2 && age >= 2 && in_view == 1 && bridged == 0 && in_current == 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

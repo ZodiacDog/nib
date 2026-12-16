@@ -61,6 +61,9 @@ export class Api {
         }
         case "/api/mode":
           return { opener: j.setMode(String(body.mode ?? "")) };
+        case "/api/window":
+          j.setWindow(String(body.window ?? ""));
+          return { window: j.session.window };
         case "/api/settings":
           j.setSetting(String(body.key ?? ""), Boolean(body.value));
           return { settings: j.settings };

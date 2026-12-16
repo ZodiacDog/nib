@@ -81,6 +81,9 @@ class Api:
                 return {"reply": turn.reply, "badge": self.j.badge(turn)}
             if path == "/api/mode":
                 return {"opener": self.j.set_mode(str(body.get("mode", "")))}
+            if path == "/api/window":
+                self.j.set_window(str(body.get("window", "")))
+                return {"window": self.j.session.window}
             if path == "/api/settings":
                 self.j.set_setting(str(body.get("key", "")), bool(body.get("value")))
                 return {"settings": self.j.settings}

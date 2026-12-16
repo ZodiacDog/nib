@@ -17,6 +17,7 @@ import * as R from "../report.ts";
 import { tokenize } from "../text.ts";
 import { makeServer } from "./server.ts";
 import { FileStore } from "./store.ts";
+import { isWindow, WINDOW_HELP, WINDOW_LABEL, windowLabel } from "../window.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const REPO = join(HERE, "..", "..", "..");
@@ -28,6 +29,7 @@ export const HELP = `Just write, and press Enter. Inkwell asks back. Commands:
   /mode NAME       switch listening mode: mirror, feynman or flesh_out
   /map             your Reflection Map: what you kept coming back to
   /settings        see settings;  /set NAME on|off  to change one
+  /window 300|1000|open   how far back Inkwell looks (your journal keeps everything)
   /analytics       session insights (when 'Keep session insights' is on)
   /export md|json  write this session to a file in the current folder
   /new             start a fresh session
@@ -102,7 +104,8 @@ export function printSettings(j: Journal, out: Out): void {
   for (const k of Object.keys(SETTING_LABELS) as Array<keyof typeof SETTING_LABELS>) {
     out("  [" + (j.settings[k] ? "on " : "off") + "] " + k.padEnd(19) + " " + SETTING_LABELS[k] + ": " + SETTING_HELP[k]);
   }
-  out("\nChange one with: /set NAME on|off\n");
+  out("  [" + j.session.window.padStart(4) + "] context_window      " + WINDOW_LABEL + ": " + WINDOW_HELP);
+  out("\nChange one with: /set NAME on|off   or   /window 300|1000|open\n");
 }
 
 function badgeLine(j: Journal, turn: ReturnType<Journal["turn"]>): string | null {
@@ -152,6 +155,14 @@ export async function handleLine(j: Journal, text: string, signals: Record<strin
       }
       j.setSetting(args[0], args[1] === "on");
       out(args[0] + " is now " + args[1] + ".\n");
+    } else if (cmd === "/window") {
+      const w = (args[0] ?? "").toLowerCase();
+      if (!isWindow(w)) {
+        out("Context window is " + j.session.window + ". " + WINDOW_HELP + "\nUsage: /window 300|1000|open\n");
+        return true;
+      }
+      j.setWindow(w);
+      out("Inkwell now looks at " + windowLabel(j.session.window) + ". Your journal still keeps every word.\n");
     } else if (cmd === "/analytics") printAnalytics(j, out);
     else if (cmd === "/export") {
       const fmt = args[0] === "json" ? "json" : "md";
@@ -235,7 +246,7 @@ function usage(): string {
   serve [--port N] [--no-browser]   the web journal on 127.0.0.1
   export SESSION [--format md|json]
   analytics [--csv]       saved session insights
-  settings [NAME on|off]  show or change settings
+  settings [NAME on|off]  show or change settings (context_window 300|1000|open too)
   library                 library statistics
   replay SCRIPT           replay a scripted session and print every decision as JSON`;
 }
@@ -302,14 +313,21 @@ export async function main(argv: string[]): Promise<number> {
   }
   if (cmd === "settings") {
     const s = store.loadSettings();
-    if (args[1]) {
-      if (!isSettingKey(args[1]) || (args[2] !== "on" && args[2] !== "off")) { console.log("Usage: inkwell-ts settings NAME on|off"); return 2; }
+    if (args[1] === "context_window") {
+      if (!isWindow(args[2])) { console.log("Usage: inkwell-ts settings context_window 300|1000|open"); return 2; }
+      store.saveWindow(args[2]);
+    } else if (args[1]) {
+      if (!isSettingKey(args[1]) || (args[2] !== "on" && args[2] !== "off")) {
+        console.log("Usage: inkwell-ts settings NAME on|off   or   inkwell-ts settings context_window 300|1000|open");
+        return 2;
+      }
       s[args[1]] = args[2] === "on";
       store.saveSettings(s);
     }
     for (const k of Object.keys(DEFAULT_SETTINGS) as Array<keyof typeof DEFAULT_SETTINGS>) {
       console.log("[" + (s[k] ? "on " : "off") + "] " + k.padEnd(19) + " " + SETTING_LABELS[k] + ": " + SETTING_HELP[k]);
     }
+    console.log("[" + store.loadWindow().padStart(4) + "] context_window      " + WINDOW_LABEL + ": " + WINDOW_HELP);
     return 0;
   }
   if (cmd === "serve") {

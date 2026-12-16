@@ -3,6 +3,7 @@
 // Inkwell · contributor: Korg (AI assistant)
 // Stage 5: the Reflection Map, opt-in analytics, and Markdown / CSV exports. Integer arithmetic only.
 
+import { windowLabel } from "./window.ts";
 import * as P from "./policy.ts";
 import { MODE_NAMES } from "./library.ts";
 import type { Session, Turn } from "./engine.ts";
@@ -15,17 +16,15 @@ function clip(text: string): string {
   return cpLength(text) <= MAX_CLAIM ? text : Array.from(text).slice(0, MAX_CLAIM - 3).join("") + "...";
 }
 
-function ranked(s: Session): Array<[string, [number, number, number]]> {
-  return [...s.graph.entries()].sort((x, y) => y[1][0] - x[1][0] || x[1][1] - y[1][1] || cpCompare(x[0], y[0]));
-}
-
-export function unresolved(s: Session): Array<[string, [number, number, number]]> {
+/** Threads in view that were raised in 2+ entries and not touched in the last two: [concept, count, first, last]. */
+export function unresolved(s: Session): Array<[string, number, number, number]> {
   const last = s.turns.length - 1;
-  return ranked(s).filter(([, g]) => g[0] >= 2 && g[2] <= last - 2);
+  return s.ranked().filter((r) => r[1] >= 2 && r[3] <= last - 2);
 }
 
 export interface ReflectionMap {
   turns: number;
+  window: string;
   top_concepts: Array<{ concept: string; turns: number }>;
   unresolved_threads: Array<{ concept: string; turns: number; last_turn: number }>;
   hedged_claims: string[];
@@ -38,7 +37,7 @@ export function reflectionMap(s: Session): ReflectionMap {
   const hedged: string[] = [];
   const absolute: string[] = [];
   const questions: string[] = [];
-  for (const turn of s.turns) {
+  for (const turn of s.turns.slice(s.view.mapStart())) {
     for (const cl of clauses(turn.text)) {
       const text = clip(cl.text);
       if (scan(cl.tokens, lex.hedgeToks).length && !hedged.includes(text) && hedged.length < 6) hedged.push(text);
@@ -48,8 +47,9 @@ export function reflectionMap(s: Session): ReflectionMap {
   }
   return {
     turns: s.turns.length,
-    top_concepts: ranked(s).slice(0, 8).map(([c, g]) => ({ concept: c, turns: g[0] })),
-    unresolved_threads: unresolved(s).slice(0, 5).map(([c, g]) => ({ concept: c, turns: g[0], last_turn: g[2] })),
+    window: s.window,
+    top_concepts: s.ranked().slice(0, 8).map(([c, n]) => ({ concept: c, turns: n })),
+    unresolved_threads: unresolved(s).slice(0, 5).map(([c, n, , last]) => ({ concept: c, turns: n, last_turn: last })),
     hedged_claims: hedged, absolute_claims: absolute, questions_you_asked: questions,
   };
 }
@@ -116,6 +116,10 @@ export function markdown(s: Session, sessionId: string, created: string): string
   for (const e of s.events) {
     if (e.type === "mode") {
       out.push(`*Switched to ${MODE_NAMES[e.mode]} mode.*`, "");
+      continue;
+    }
+    if (e.type === "window") {
+      out.push("*Context window: " + windowLabel(e.window) + ".*", "");
       continue;
     }
     const turn = s.turns[ti++];

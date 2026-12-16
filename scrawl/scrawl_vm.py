@@ -24,6 +24,7 @@ PROGRAMS: dict[str, list[str]] = {
     "fatigue_guard.scrawl": ["R1", "R2", "R3", "R4", "R5"],
     "move_policy.scrawl": ["R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8", "R11", "R12", "R13", "R14", "R15"],
     "template_pick.scrawl": ["R1", "R2"],
+    "thread_gate.scrawl": ["R1", "R2", "R3", "R4", "R5"],
 }
 
 
@@ -61,7 +62,7 @@ def render_inputs(source: str, registers: list[str], values: list[int] | tuple[i
 
 
 class VM:
-    """Runs the four programs with a cache (the same inputs always give the same yields)."""
+    """Runs the five programs with a cache (the same inputs always give the same yields)."""
 
     def __init__(self, rosetta: str | None = None) -> None:
         self.rosetta = rosetta or find_rosetta()

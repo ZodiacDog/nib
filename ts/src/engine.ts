@@ -7,11 +7,13 @@
 import * as P from "./policy.ts";
 import type { Library, Template } from "./library.ts";
 import { type Analysis, analyze, cpCompare } from "./text.ts";
+import { checkWindow, ContextView, DEFAULT_WINDOW, type Window } from "./window.ts";
 
 export const SIGNAL_KEYS = ["pause_before_start_ms", "typing_wpm", "edit_ratio_pct", "burst_pause_count"] as const;
 export type Signals = Record<(typeof SIGNAL_KEYS)[number], number>;
 export type Event =
   | { type: "mode"; mode: P.Mode }
+  | { type: "window"; window: Window }
   | { type: "turn"; mode: P.Mode; text: string; signals?: Signals; reply: string; family: string; template: string; cadence: string };
 
 /** Same as Python's int(): whole numbers, integer strings and booleans; anything else is 0. */
@@ -71,7 +73,10 @@ export class Session {
   seed: number;
   startMode: P.Mode;
   mode: P.Mode;
-  graph = new Map<string, [number, number, number]>(); // concept -> [turn count, first turn, last turn]
+  graph = new Map<string, [number, number, number]>(); // whole session: concept -> [turn count, first turn, last turn]
+  startWindow: Window;
+  window: Window;
+  view: ContextView;
   bridged = new Set<string>();
   used: Set<number>[] = Array.from({ length: 12 }, () => new Set<number>());
   lastFamily = P.NO_FAMILY;
@@ -81,8 +86,11 @@ export class Session {
   events: Event[] = [];
   opener: string;
 
-  constructor(lib: Library, seed: number, mode: string = "mirror", decider?: P.Decider) {
+  constructor(lib: Library, seed: number, mode: string = "mirror", decider?: P.Decider, window: string = DEFAULT_WINDOW) {
     if (!P.isMode(mode)) throw new RangeError(`unknown mode '${mode}'; choose mirror, feynman or flesh_out`);
+    this.startWindow = checkWindow(window);
+    this.window = this.startWindow;
+    this.view = new ContextView(window);
     this.lib = lib;
     this.decide = decider ?? P.nativeDecider;
     this.seed = Number(BigInt.asUintN(32, BigInt(Math.trunc(seed))));
@@ -105,11 +113,31 @@ export class Session {
     return this.openerFor(mode);
   }
 
+  /** Change how far back the engine looks. The view is rebuilt once from the turns; nothing is deleted. */
+  setWindow(window: string): void {
+    const w = checkWindow(window);
+    if (w === this.window) return;
+    this.window = w;
+    this.view = new ContextView(w);
+    for (const turn of this.turns) this.view.add(turn.analysis.concepts, turn.analysis.wordCount);
+    this.events.push({ type: "window", window: w });
+  }
+
+  /** Concepts in view as [concept, count, first, last], strongest first. */
+  ranked(): Array<[string, number, number, number]> {
+    const rows = this.view.pool(this.graph).map((c) => [c, ...this.view.stats(this.graph, c)] as [string, number, number, number, number]);
+    rows.sort((x, y) => y[2] - x[2] || x[3] - y[3] || cpCompare(x[0], y[0]));
+    return rows.map(([c, n, , first, last]) => [c, n, first, last]);
+  }
+
   droppedThread(current: string[], t: number): string {
+    const here = new Set(current);
     let best: [number, number, string] | null = null;
-    for (const [c, g] of this.graph) {
-      if (current.includes(c) || g[0] < 2 || g[2] > t - 2 || this.bridged.has(c)) continue;
-      const cand: [number, number, string] = [-g[0], g[1], c];
+    for (const c of this.view.pool(this.graph)) {
+      const [count, score, first, last] = this.view.stats(this.graph, c);
+      const gate = [P.cap(count), P.cap(t - last), this.view.inView(c) ? 1 : 0, this.bridged.has(c) ? 1 : 0, here.has(c) ? 1 : 0];
+      if (!this.decide.threadGate(gate)) continue;
+      const cand: [number, number, string] = [-score, first, c];
       if (best === null || cand[0] < best[0] || (cand[0] === best[0] && (cand[1] < best[1] || (cand[1] === best[1] && cpCompare(cand[2], best[2]) < 0)))) best = cand;
     }
     return best ? best[2] : "";
@@ -133,12 +161,14 @@ export class Session {
         g[0] += 1;
         g[2] = t;
         revisit.push(c);
+        if (this.view.open) this.bridged.delete(c); // Open: a bridged thread may come back once recent text touches it again
       }
     }
+    this.view.add(a.concepts, a.wordCount);
     let concept = "";
     let best = -1;
     for (const c of a.concepts) {
-      const n = this.graph.get(c)![0];
+      const n = this.view.stats(this.graph, c)[1];
       if (n > best) [best, concept] = [n, c];
     }
     const thread = this.droppedThread(a.concepts, t);
@@ -192,11 +222,12 @@ export class Session {
     return turn;
   }
 
-  static replay(lib: Library, seed: number, startMode: string, events: unknown[], decider?: P.Decider): Session {
-    const s = new Session(lib, seed, startMode, decider);
+  static replay(lib: Library, seed: number, startMode: string, events: unknown[], decider?: P.Decider, startWindow: string = DEFAULT_WINDOW): Session {
+    const s = new Session(lib, seed, startMode, decider, startWindow);
     for (const raw of events) {
       const e = (raw ?? {}) as Record<string, unknown>;
       if (e.type === "mode") s.setMode(String(e.mode));
+      else if (e.type === "window") s.setWindow(String(e.window));
       else if (e.type === "turn") {
         if (e.mode && e.mode !== s.mode) s.setMode(String(e.mode));
         s.turn(String(e.text ?? ""), e.signals);

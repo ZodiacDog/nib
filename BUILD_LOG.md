@@ -159,3 +159,53 @@ A transparent, end-to-end record of **Inkwell** from its very first spark to fin
   - A **real headless Chrome run of the standalone file**: write an entry, see the reply, confirm autosave to localStorage, press Ctrl+S and get the downloaded `.json`, reload, and resume.
 - `tsc --strict` is clean. Python: 62 tests pass with the rosetta VM, and ruff and mypy --strict are clean.
 
+
+
+---
+
+## Entry 10 — Adjustable Context Window (December 16, 2026)
+
+**ML's idea:** let the user choose how much of their recent writing Inkwell looks at. The options are **300 words**, **1,000 words** (the default) or **Open**. ML's rules:
+- The window limits only what the engine *looks at*. The saved journal always stays complete.
+- Open means the current session only, never past entries.
+- In Open, recent text weighs more, and an older thread resurfaces only when the user's recent text touches it again.
+- Index incrementally, so there is no performance hit.
+- Count words identically in all four languages.
+
+**How it works** (`docs/SPEC.md` §2a, `DESIGN_BLUEPRINT.md` §11):
+- A word is one token from the shared analyzer. An entry is in view when any of its words falls inside the last N words.
+- The view is a sliding index. Each entry is added once and evicted once, and each concept keeps a queue of the entries in view that mention it.
+- In 300 and 1,000, ideas, callbacks and the Reflection Map see only the entries in view.
+- In Open they see the whole session:
+  - A concept's score is its mentions plus its mentions in the last 1,000 words, so recent words count double.
+  - A callback candidate must have been touched by recent text.
+  - A thread already brought back can come back again once the user mentions it again.
+- The complete session record still feeds the journal, the exports and analytics. Analytics' `unique_concepts` counts the whole session, and `open_threads` counts what the window sees.
+- Changing the window mid-session is saved as a `window` event, and the session file gains `start_window` and `window`. Resume therefore replays the change exactly, and files without these fields open with the 1,000-word default.
+- Where to change it, each with the same one-sentence explanation:
+  - the Settings drawer of every web UI (a select);
+  - `/window 300|1000|open` in all three CLIs and the SCRAWL edition;
+  - `inkwell settings context_window …`.
+- **SCRAWL:** a new program, `scrawl/thread_gate.scrawl` (17 instructions, 142-byte frame), decides on the rosetta VM whether each concept may come back as a thread. Counting words needs text, so the SCRAWL edition's Python host keeps the window index.
+
+**Measured:**
+- All 13 earlier scripted sessions are under 1,000 words. With the new default, their decisions, replies and analytics are unchanged. Their golden files gained only the map's new `"window"` field.
+- 4 new parity sessions: `window_300`, `window_1000_long`, `window_open`, and `window_switching`, which changes 300 → open → 1000 → 300 mid-session. That makes 530 more turns, and 17 sessions and 946 turns in total.
+  - **Python, Rust, TypeScript and the SCRAWL edition give identical results on all 17**, the Rust and TypeScript ports on their first run.
+- The window changes behavior. The same long scripts under different windows chose a different dropped thread on 27–121 turns and wrote a different reply on 0–20 turns, per pair of windows.
+- SCRAWL table check: **12,503 / 12,503 cases agree three ways** (SCRAWL = Python = Rust). That includes the 336 `thread_gate` cases, and all 5 programs pass `rosetta check` and round-trip their frames.
+- The incremental index equals the from-scratch definition at every step over 400 random entries for both 300 and 1,000. This is tested in Python, Rust and TypeScript.
+- Speed, Python, 2,000-turn session (`parity/bench_window.py`, median of 3):
+
+  | Engine | ms per turn |
+  |---|---|
+  | 300 | 0.253 |
+  | 1,000 | 0.229 |
+  | Open | 0.239 |
+  | before the window existed | 0.217 |
+
+  The window adds about 0.01–0.04 ms per turn, which is a fraction of a millisecond and does not grow with session length.
+- Tests:
+  - Python: 75 pass. ruff and mypy --strict are clean.
+  - Rust: 18 pass. Clippy is clean with `-D warnings`.
+  - TypeScript: 38 pass, including headless Chrome changing the window in Settings. `tsc --strict` is clean.

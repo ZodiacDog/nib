@@ -19,6 +19,10 @@ pub const SETTING_HELP: [&str; 4] = [
     "Saves your journal after every reply, so nothing is lost if the window closes.",
 ];
 
+pub const WINDOW_LABEL: &str = "How far back Inkwell looks";
+pub const WINDOW_HELP: &str = "Inkwell follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, or everything in this session when set to Open; your saved journal always keeps every word.";
+pub const WINDOW_CHOICES: [(&str, &str); 3] = [("300", "Last 300 words"), ("1000", "Last 1,000 words (default)"), ("open", "Open: this whole session")];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Settings(pub [bool; 4]);
 
@@ -94,8 +98,33 @@ pub fn load_settings() -> Settings {
     s
 }
 
+fn write_config(s: &Settings, window: &str) -> std::io::Result<()> {
+    let mut obj = match s.to_json() {
+        Json::Obj(items) => items,
+        _ => vec![],
+    };
+    let w = if crate::window::WINDOWS.contains(&window) { window } else { crate::window::DEFAULT_WINDOW };
+    obj.push(("context_window".into(), Json::s(w)));
+    atomic_write(&home().join("config.json"), &(Json::Obj(obj).to_pretty() + "\n"))
+}
+
 pub fn save_settings(s: &Settings) -> std::io::Result<()> {
-    atomic_write(&home().join("config.json"), &(s.to_json().to_pretty() + "\n"))
+    write_config(s, &load_window())
+}
+
+/// The context window new sessions start with: "300", "1000" (default) or "open".
+pub fn load_window() -> String {
+    fs::read_to_string(home().join("config.json"))
+        .ok()
+        .and_then(|t| Json::parse(&t).ok())
+        .and_then(|d| d.get("context_window").and_then(Json::as_str).map(str::to_string))
+        .filter(|w| crate::window::WINDOWS.contains(&w.as_str()))
+        .unwrap_or_else(|| crate::window::DEFAULT_WINDOW.to_string())
+}
+
+pub fn save_window(window: &str) -> Result<(), String> {
+    crate::window::check_window(window)?;
+    write_config(&load_settings(), window).map_err(|e| e.to_string())
 }
 
 pub fn session_path(id: &str) -> Result<PathBuf, String> {

@@ -134,6 +134,18 @@ def main() -> None:
                               "steps": [{"text": pool[(i * 7) % len(pool)]} for i in range(90)]}
     for i, seed in enumerate((101, 202, 303, 404, 505, 606)):
         sessions[f"fuzz_{i + 1}"] = fuzz(seed, 45, with_signals=i % 2 == 0)
+    # context window (300 / 1,000 / open): long sessions where the window actually slides
+    for name, seed, turns, window in (("window_300", 707, 120, "300"), ("window_1000_long", 808, 160, "1000"),
+                                      ("window_open", 909, 140, "open")):
+        data = fuzz(seed, turns, with_signals=False)
+        data["window"] = window
+        sessions[name] = data
+    steps: list[dict[str, Any]] = []
+    for i in range(110):
+        if i in (25, 50, 80):
+            steps.append({"window": {25: "open", 50: "1000", 80: "300"}[i]})
+        steps.append({"text": pool[(i * 11) % len(pool)]})
+    sessions["window_switching"] = {"seed": 2026, "mode": "mirror", "window": "300", "steps": steps}
     for name, data in sessions.items():
         (OUT / f"{name}.json").write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {len(sessions)} sessions, {sum(sum(1 for s in d['steps'] if 'text' in s) for d in sessions.values())} turns")

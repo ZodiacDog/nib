@@ -37,9 +37,9 @@ from inkwell import policy as P  # noqa: E402
 from scrawl_vm import PROGRAMS, VM, RosettaMissingError, run, yielded  # noqa: E402
 
 SAMPLES = {"cadence_classifier.scrawl": [1], "fatigue_guard.scrawl": [1], "move_policy.scrawl": [2],
-           "template_pick.scrawl": [26]}
+           "template_pick.scrawl": [26], "thread_gate.scrawl": [1]}
 KEYS = {"cadence_classifier.scrawl": "cadence", "fatigue_guard.scrawl": "guard",
-        "move_policy.scrawl": "policy", "template_pick.scrawl": "pick"}
+        "move_policy.scrawl": "policy", "template_pick.scrawl": "pick", "thread_gate.scrawl": "gate"}
 
 
 def dedupe(cases: list[tuple[int, ...]]) -> list[tuple[int, ...]]:
@@ -76,14 +76,19 @@ def pick_domain() -> list[tuple[int, ...]]:
     return [(r, n) for n in range(1, 30) for r in range(256)]
 
 
+def gate_domain() -> list[tuple[int, ...]]:
+    return list(itertools.product([0, 1, 2, 3, 4, 254, 255], [0, 1, 2, 3, 254, 255], [0, 1], [0, 1], [0, 1]))
+
+
 DOMAINS: dict[str, Callable[[], list[tuple[int, ...]]]] = {
     "cadence_classifier.scrawl": cadence_domain, "fatigue_guard.scrawl": guard_domain,
-    "move_policy.scrawl": policy_domain, "template_pick.scrawl": pick_domain}
+    "move_policy.scrawl": policy_domain, "template_pick.scrawl": pick_domain, "thread_gate.scrawl": gate_domain}
 PYTHON: dict[str, Callable[[tuple[int, ...]], int]] = {
     "cadence_classifier.scrawl": lambda c: P.classify_cadence(*c),
     "fatigue_guard.scrawl": lambda c: P.fatigue_guard(*c),
     "move_policy.scrawl": lambda c: P.move_policy(*c),
-    "template_pick.scrawl": lambda c: P.pick_index(*c)}
+    "template_pick.scrawl": lambda c: P.pick_index(*c),
+    "thread_gate.scrawl": lambda c: P.thread_gate(*c)}
 
 
 def check_program(rosetta: str, name: str, write: bool) -> dict[str, Any]:

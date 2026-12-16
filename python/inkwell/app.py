@@ -31,6 +31,7 @@ class Journal:
         self.lib = library
         self.decider = decider
         self.settings = settings if settings is not None else storage.load_settings()
+        self.window = storage.load_window() if settings is None else storage.DEFAULT_WINDOW
         self.session = Session(library, 0, decider=decider)
         self.id = ""
         self.created = ""
@@ -41,7 +42,7 @@ class Journal:
     # sessions -----------------------------------------------------------------------------
     def new(self, mode: str = "mirror", seed: int | None = None) -> str:
         s = seed if seed is not None else int.from_bytes(os.urandom(4), "big")
-        self.session = Session(self.lib, s, mode, self.decider)
+        self.session = Session(self.lib, s, mode, self.decider, self.window)
         self.id = new_id()
         self.created = now()
         self.status = "open"
@@ -51,7 +52,8 @@ class Journal:
     def open(self, ref: str) -> None:
         data = storage.read_session(ref)
         self.session = Session.replay(self.lib, int(data["seed"]), str(data.get("start_mode", "mirror")),
-                                      list(data.get("events", [])), self.decider)
+                                      list(data.get("events", [])), self.decider,
+                                      str(data.get("start_window", storage.DEFAULT_WINDOW)))
         if data.get("opener"):
             self.session.opener = str(data["opener"])
         if data.get("mode") in P.MODES and data["mode"] != self.session.mode:
@@ -78,6 +80,14 @@ class Journal:
             self.write_session()
         return opener
 
+    def set_window(self, window: str) -> None:
+        """Change how far back Inkwell looks, for this session and for new ones. The journal keeps everything."""
+        self.session.set_window(window)
+        self.window = window
+        storage.save_window(window)
+        if self.settings.get("auto_save_journal") and self.session.events:
+            self.write_session()
+
     def set_setting(self, key: str, value: bool) -> None:
         if key not in storage.DEFAULT_SETTINGS:
             raise KeyError(key)
@@ -88,7 +98,8 @@ class Journal:
     def to_dict(self) -> dict[str, Any]:
         return {"format": "inkwell-session/1", "app": f"inkwell-python {__version__}", "id": self.id,
                 "seed": self.session.seed, "start_mode": self.session.start_mode,
-                "mode": self.session.mode, "created": self.created, "updated": now(),
+                "mode": self.session.mode, "start_window": self.session.start_window,
+                "window": self.session.window, "created": self.created, "updated": now(),
                 "status": self.status, "opener": self.session.opener, "events": self.session.events}
 
     def write_session(self) -> Path:
@@ -131,6 +142,8 @@ class Journal:
         for e in self.session.events:
             if e["type"] == "mode":
                 out.append({"kind": "mode", "mode": e["mode"]})
+            elif e["type"] == "window":
+                out.append({"kind": "window", "window": e["window"]})
             else:
                 t = self.session.turns[ti]
                 ti += 1
@@ -141,5 +154,7 @@ class Journal:
     def state(self) -> dict[str, Any]:
         return {"session": {"id": self.id, "mode": self.session.mode, "opener": self.session.opener,
                             "entries": self.entries(), "unsaved": self.unsaved()},
+                "window": {"value": self.session.window, "default": self.window, "label": storage.WINDOW_LABEL,
+                           "help": storage.WINDOW_HELP, "choices": storage.WINDOW_CHOICES},
                 "settings": self.settings, "help": storage.SETTING_HELP, "labels": storage.SETTING_LABELS,
                 "unfinished": self.unfinished()}

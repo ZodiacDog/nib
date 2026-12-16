@@ -22,6 +22,7 @@
       turn: function (text, signals) { return call("/api/turn", { text: text, signals: signals }); },
       setMode: function (m) { return call("/api/mode", { mode: m }); },
       setSetting: function (k, v) { return call("/api/settings", { key: k, value: v }); },
+      setWindow: function (w) { return call("/api/window", { window: w }); },
       save: function () { return call("/api/save", {}); },
       newSession: function (m) { return call("/api/new", { mode: m }); },
       openSession: function (id) { return call("/api/open", { id: id }); },
@@ -54,6 +55,8 @@
              edit_ratio_pct: this.keys ? Math.floor(this.deletes * 100 / this.keys) : 0, burst_pause_count: this.bursts };
   };
 
+  function windowLabel(w) { return w === "open" ? "this whole session" : w === "1000" ? "1,000 words" : w + " words"; }
+
   function download(name, mime, text) {
     var a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: mime }));
@@ -82,6 +85,7 @@
       journal.appendChild(el("p", "ink", state.session.opener));
       state.session.entries.forEach(function (e) {
         if (e.kind === "mode") journal.appendChild(el("div", "modechange", "Switched to " + MODES[e.mode] + " mode"));
+        else if (e.kind === "window") journal.appendChild(el("div", "modechange", "Now looking at " + windowLabel(e.window)));
         else addTurn(e);
       });
       $("mode").value = state.session.mode;
@@ -174,10 +178,31 @@
           lab.appendChild(cb); lab.appendChild(document.createTextNode(state.labels[k]));
           box.appendChild(lab); box.appendChild(el("p", "", state.help[k])); body.appendChild(box);
         });
+        if (state.window && backend.setWindow) {
+          var wbox = el("div", "setting"), wlab = el("label"), sel = document.createElement("select");
+          Object.keys(state.window.choices).forEach(function (k) {
+            var o = document.createElement("option"); o.value = k; o.textContent = state.window.choices[k]; sel.appendChild(o);
+          });
+          sel.value = state.window.value;
+          sel.onchange = function () {
+            var w = sel.value;
+            backend.setWindow(w).then(function () {
+              state.window.value = w; state.window["default"] = w;
+              if (state.session.entries.length) {
+                journal.appendChild(el("div", "modechange", "Now looking at " + windowLabel(w)));
+                state.session.entries.push({ kind: "window", window: w });
+              }
+              setStatus("Inkwell now looks at " + windowLabel(w) + ". Your journal still keeps every word.");
+            }).catch(function (e) { setStatus("Could not change that: " + e.message); });
+          };
+          wlab.appendChild(document.createTextNode(state.window.label + " "));
+          wlab.appendChild(sel);
+          wbox.appendChild(wlab); wbox.appendChild(el("p", "", state.window.help)); body.appendChild(wbox);
+        }
       } else if (name === "map") {
         title.textContent = "Reflection Map";
         backend.map().then(function (m) {
-          body.appendChild(el("p", "", "Drawn only from what you wrote."));
+          body.appendChild(el("p", "", "Drawn only from what you wrote" + (m.window ? ", looking at " + windowLabel(m.window) : "") + "."));
           list(body, "What you kept coming back to", m.top_concepts.map(function (c) { return c.concept + " (" + c.turns + " entries)"; }));
           list(body, "Threads you left open", m.unresolved_threads.map(function (c) { return c.concept; }));
           list(body, "Where you hedged", m.hedged_claims);
@@ -236,6 +261,7 @@
          ["Save anytime", "Press Save or Ctrl+S. Saving never ends your session. With autosave on, every reply is saved too."],
          ["Modes", "Mirror reflects your words back. Feynman helps you test how well you can explain something. Flesh-Out helps an idea grow."],
          ["Map", "Shows what you kept coming back to, threads you left open, where you hedged, and questions you asked yourself."],
+         ["How far back", "In Settings, choose whether Inkwell looks at your last 300 words, your last 1,000 (the default), or this whole session. Your journal always keeps everything."],
          ["Privacy", "Inkwell runs only on this computer. Typing-rhythm sensing and insights are off unless you turn them on."]
         ].forEach(function (p) { body.appendChild(el("h3", "", p[0])); body.appendChild(el("p", "", p[1])); });
       }

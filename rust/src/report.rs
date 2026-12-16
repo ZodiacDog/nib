@@ -19,15 +19,10 @@ fn clip(text: &str) -> String {
     }
 }
 
-fn ranked(s: &Session) -> Vec<(String, [i64; 3])> {
-    let mut v: Vec<(String, [i64; 3])> = s.graph.iter().map(|(k, g)| (k.clone(), *g)).collect();
-    v.sort_by(|a, b| (-a.1[0], a.1[1], &a.0).cmp(&(-b.1[0], b.1[1], &b.0)));
-    v
-}
-
-pub fn unresolved(s: &Session) -> Vec<(String, [i64; 3])> {
+/// Threads in view that were raised in 2+ entries and not touched in the last two: (concept, count, first, last).
+pub fn unresolved(s: &Session) -> Vec<(String, i64, i64, i64)> {
     let last = s.turns.len() as i64 - 1;
-    ranked(s).into_iter().filter(|(_, g)| g[0] >= 2 && g[2] <= last - 2).collect()
+    s.ranked().into_iter().filter(|r| r.1 >= 2 && r.3 <= last - 2).collect()
 }
 
 pub struct MapView {
@@ -41,7 +36,7 @@ pub struct MapView {
 pub fn map_view(s: &Session) -> MapView {
     let lex = &s.lib.lexicon;
     let (mut hedged, mut absolute, mut questions) = (Vec::new(), Vec::new(), Vec::new());
-    for t in &s.turns {
+    for t in &s.turns[s.view.map_start()..] {
         for cl in clauses(&t.text) {
             let text = clip(&cl.text);
             if !scan(&cl.tokens, &lex.hedge_toks).is_empty() && !hedged.contains(&text) && hedged.len() < 6 {
@@ -56,8 +51,8 @@ pub fn map_view(s: &Session) -> MapView {
         }
     }
     MapView {
-        top: ranked(s).into_iter().take(8).map(|(c, g)| (c, g[0])).collect(),
-        open: unresolved(s).into_iter().take(5).map(|(c, g)| (c, g[0], g[2])).collect(),
+        top: s.ranked().into_iter().take(8).map(|r| (r.0, r.1)).collect(),
+        open: unresolved(s).into_iter().take(5).map(|r| (r.0, r.1, r.3)).collect(),
         hedged,
         absolute,
         questions,
@@ -69,6 +64,7 @@ pub fn reflection_map(s: &Session) -> Json {
     let strs = |v: &[String]| Json::Arr(v.iter().map(|x| Json::s(x)).collect());
     Json::obj(vec![
         ("turns", Json::Int(s.turns.len() as i64)),
+        ("window", Json::s(&s.window)),
         ("top_concepts", Json::Arr(m.top.iter().map(|(c, n)| Json::obj(vec![("concept", Json::s(c)), ("turns", Json::Int(*n))])).collect())),
         (
             "unresolved_threads",
@@ -219,6 +215,11 @@ pub fn markdown(s: &Session, id: &str, created: &str) -> String {
     for e in &s.events {
         if e.get("type").and_then(Json::as_str) == Some("mode") {
             out.push(format!("*Switched to {} mode.*", mode_name(e.get("mode").and_then(Json::as_str).unwrap_or(""))));
+            out.push(String::new());
+            continue;
+        }
+        if e.get("type").and_then(Json::as_str) == Some("window") {
+            out.push(format!("*Context window: {}.*", crate::window::window_label(e.get("window").and_then(Json::as_str).unwrap_or(""))));
             out.push(String::new());
             continue;
         }

@@ -28,6 +28,12 @@ SETTING_HELP: dict[str, str] = {
                       "patterns over time.",
     "auto_save_journal": "Saves your journal after every reply, so nothing is lost if the window closes.",
 }
+WINDOW_OPTIONS = ("300", "1000", "open")
+DEFAULT_WINDOW = "1000"
+WINDOW_LABEL = "How far back Inkwell looks"
+WINDOW_HELP = ("Inkwell follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, "
+               "or everything in this session when set to Open; your saved journal always keeps every word.")
+WINDOW_CHOICES = {"300": "Last 300 words", "1000": "Last 1,000 words (default)", "open": "Open: this whole session"}
 SETTING_LABELS: dict[str, str] = {
     "cadence_sensing": "Notice my typing rhythm",
     "show_cadence_badge": "Show me what Inkwell noticed",
@@ -81,9 +87,31 @@ def load_settings() -> dict[str, bool]:
     return settings
 
 
-def save_settings(settings: dict[str, bool]) -> None:
-    clean = {k: bool(settings.get(k, v)) for k, v in DEFAULT_SETTINGS.items()}
+def _write_config(settings: dict[str, bool], window: str) -> None:
+    clean: dict[str, bool | str] = {k: bool(settings.get(k, v)) for k, v in DEFAULT_SETTINGS.items()}
+    clean["context_window"] = window if window in WINDOW_OPTIONS else DEFAULT_WINDOW
     atomic_write(home() / "config.json", json.dumps(clean, indent=2) + "\n")
+
+
+def save_settings(settings: dict[str, bool]) -> None:
+    _write_config(settings, load_window())
+
+
+def load_window() -> str:
+    """The context window new sessions start with: "300", "1000" (default) or "open"."""
+    path = home() / "config.json"
+    try:
+        data = json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+    except (OSError, ValueError):
+        data = {}
+    value = data.get("context_window") if isinstance(data, dict) else None
+    return value if isinstance(value, str) and value in WINDOW_OPTIONS else DEFAULT_WINDOW
+
+
+def save_window(window: str) -> None:
+    if window not in WINDOW_OPTIONS:
+        raise ValueError(f"unknown context window {window!r}; choose 300, 1000 or open")
+    _write_config(load_settings(), window)
 
 
 def session_path(session_id: str) -> Path:

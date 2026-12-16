@@ -3,7 +3,7 @@
 **Creator:** Michael L. McKnight (ML) / ML Innovations Research Lab  
 **Contributor:** Korg (AI Assistant)  
 **Date:** December 13, 2026  
-**Status:** Design Blueprint — Pending Final Sign-Off Before Build
+**Status:** Signed off December 13, 2026 (BUILD_LOG Entry 4); amended December 16, 2026 (Section 11, context window)
 
 ---
 
@@ -150,6 +150,7 @@ The library is stored as a clean, inspectable, user-extensible data file (`libra
 | `show_cadence_badge` | **OFF** | When ON (with `cadence_sensing`), displays a live transparency readout of the exact numbers Inkwell sees on each turn. |
 | `analytics_mode` | **OFF** | When ON, records per-turn and per-session aggregate metrics locally so users can inspect engagement quality and prompt effectiveness. |
 | `auto_save_journal` | **ON** | Saves session transcripts locally as Markdown + JSON. |
+| `context_window` | **1000** | How far back Inkwell looks: `300` words, `1000` words, or `open` (this whole session). Limits only what the engine looks at, never the saved journal. See Section 11. |
 
 ### Opt-In Analytics Metrics (What Users & ML Can Inspect)
 1. **User Engagement Quality (self-reflection):**
@@ -174,6 +175,8 @@ Following ML's standing rules (real, functional code; no fantasy junk code; full
   - Zero-dependency Rust crate (`lib` + `inkwell-rs` CLI + local HTTP Web UI server), passing `cargo test`, `cargo clippy --all-targets -- -D warnings`, and `cargo build --release`.
 - **SCRAWL v1.4.0 (`scrawl/`):**
   - Deterministic dialogue-move policy engine (`move_policy.scrawl`, `cadence_classifier.scrawl`, `fatigue_guard.scrawl`) compiled to `.syn` frames and verified via `rosetta` v1.4.0.
+- **TypeScript (`ts/`):** (added Dec 13, 2026; ML chose it for user ease)
+  - The same engine, a Node CLI and server, and a no-install browser page (`ts/standalone/inkwell.html`), checked with `tsc --strict` and `node --test`.
 - **Cross-Language Parity (`scripts/parity.py`):**
   - Verifies 100% identical outputs across Python, Rust, and SCRAWL v1.4.0 on full multi-turn simulated conversations (all 3 listening modes + all 5 cadence states + anti-repetition + analytics calculations).
 - **Code Cleaner Audit:**
@@ -208,3 +211,23 @@ If weekly usage is reached mid-build, each phase ends on a clean, tested, commit
 - **v1 (now): text only.** Optimize the conversational library, thread tracking, opt-in cadence sensing, and opt-in analytics until they feel natural.
 - **v2 (later): audio.** Speak your thoughts and optionally hear Inkwell's questions, kept local and offline (local speech-to-text and text-to-speech), with spoken-pace and pause signals feeding the same opt-in cadence layer.
 - **Not planned: video or a visual persona.** A face or video presence turns reflection into conversation with another being and invites tangents about the system itself (ML's example: "wait, did your shirt just change?"). Inkwell's job is to keep attention on the user's own thoughts.
+
+
+## 11. Adjustable Context Window (ML's idea, Dec 16, 2026)
+
+Users choose how much of their recent writing Inkwell looks at:
+
+| Option | What the engine looks at |
+|---|---|
+| **300 words** | the last 300 words |
+| **1,000 words** *(default)* | the last 1,000 words |
+| **Open** | the whole current session, never earlier sessions. The last 1,000 words count double. |
+
+- **Only what the engine looks at.** The window limits concept and thread tracking (which idea is "salient"), callbacks to dropped threads, and the Reflection Map. The saved journal (session file, Markdown export, analytics record) always keeps every word.
+- **Open means this session only.** It never reaches into past entries or other sessions. Recent text is weighted more heavily: a concept's score is its mentions in the session plus its mentions in the last 1,000 words. An older thread comes back only when the user's recent text touches it again. A thread already brought back can be brought back again after the user mentions it again.
+- **Counted the same everywhere.** A word is one token from the shared analyzer (`docs/SPEC.md` section 1), so Python, Rust, TypeScript and the SCRAWL edition count identically. An entry is in view when any of its words falls inside the last N words.
+- **No performance hit.** The view is indexed incrementally. Each entry is added once and evicted once, so a turn costs time in proportion to its own ideas. Changing the window rebuilds the view once.
+- **Setting with a plain explanation:** "Inkwell follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, or everything in this session when set to Open; your saved journal always keeps every word."
+  - Where to change it: the Settings drawer in the web UIs, `/window 300|1000|open` in every CLI, and `inkwell settings context_window …`.
+  - Changing it mid-session is recorded in the session file, so resume replays it exactly.
+- **SCRAWL:** `thread_gate.scrawl` decides on the rosetta VM whether each concept may come back as a thread. Counting words needs text, so the SCRAWL edition's host keeps the window index.

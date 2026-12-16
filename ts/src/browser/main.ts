@@ -10,6 +10,7 @@ import libraryData from "../../../library/prompts.json" with { type: "json" };
 import { Api, HttpError } from "../api.ts";
 import { type AnalyticsStore, checkId, cleanSettings, DEFAULT_SETTINGS, Journal, parseSessionFile, type Settings, type Store } from "../journal.ts";
 import { libraryFromData } from "../library.ts";
+import { checkWindow, DEFAULT_WINDOW, isWindow, type Window } from "../window.ts";
 
 const PREFIX = "inkwell:";
 
@@ -52,6 +53,11 @@ export class LocalStore implements Store {
     try { return cleanSettings(JSON.parse(raw)); } catch { return { ...DEFAULT_SETTINGS }; }
   }
   saveSettings(s: Settings): void { this.put("settings", JSON.stringify(cleanSettings(s))); }
+  loadWindow(): Window {
+    const w = this.kv.getItem(PREFIX + "context_window");
+    return isWindow(w) ? w : DEFAULT_WINDOW;
+  }
+  saveWindow(w: Window): void { this.put("context_window", checkWindow(w)); }
   writeSession(id: string, text: string): string { this.put("session:" + checkId(id), text); return "this browser"; }
   writeJournal(id: string, text: string): string { this.put("journal:" + checkId(id), text); return "this browser"; }
   readSession(ref: string): unknown {
@@ -98,6 +104,7 @@ export function makeBackend(kv: KV, persistent: boolean): Record<string, unknown
     turn: (text: string, signals: unknown) => post("/api/turn", { text, signals }),
     setMode: (m: string) => post("/api/mode", { mode: m }),
     setSetting: (k: string, v: boolean) => post("/api/settings", { key: k, value: v }),
+    setWindow: (w: string) => post("/api/window", { window: w }),
     save: () => wrap(() => {
       const r = api.post("/api/save", {}) as { message: string; paths?: unknown };
       if (!r.paths) return r;

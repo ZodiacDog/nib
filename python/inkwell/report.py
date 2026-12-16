@@ -22,13 +22,10 @@ def _clip(text: str) -> str:
     return text if len(text) <= MAX_CLAIM else text[:MAX_CLAIM - 3] + "..."
 
 
-def _ranked(session: Session) -> list[tuple[str, list[int]]]:
-    return sorted(session.graph.items(), key=lambda kv: (-kv[1][0], kv[1][1], kv[0]))
-
-
-def unresolved(session: Session) -> list[tuple[str, list[int]]]:
+def unresolved(session: Session) -> list[tuple[str, int, int, int]]:
+    """Threads in view that were raised in 2+ entries and not touched in the last two."""
     last = len(session.turns) - 1
-    return [(c, g) for c, g in _ranked(session) if g[0] >= 2 and g[2] <= last - 2]
+    return [r for r in session.ranked() if r[1] >= 2 and r[3] <= last - 2]
 
 
 def reflection_map(session: Session) -> dict[str, Any]:
@@ -36,7 +33,7 @@ def reflection_map(session: Session) -> dict[str, Any]:
     hedged: list[str] = []
     absolute: list[str] = []
     questions: list[str] = []
-    for turn in session.turns:
+    for turn in session.turns[session.view.map_start():]:
         for cl in clauses(turn.text):
             text = _clip(cl.text)
             if scan(cl.tokens, lex.hedge_toks) and text not in hedged and len(hedged) < 6:
@@ -47,9 +44,10 @@ def reflection_map(session: Session) -> dict[str, Any]:
                 questions.append(text)
     return {
         "turns": len(session.turns),
-        "top_concepts": [{"concept": c, "turns": g[0]} for c, g in _ranked(session)[:8]],
-        "unresolved_threads": [{"concept": c, "turns": g[0], "last_turn": g[2]}
-                               for c, g in unresolved(session)[:5]],
+        "window": session.window,
+        "top_concepts": [{"concept": c, "turns": n} for c, n, _, _ in session.ranked()[:8]],
+        "unresolved_threads": [{"concept": c, "turns": n, "last_turn": last}
+                               for c, n, _, last in unresolved(session)[:5]],
         "hedged_claims": hedged,
         "absolute_claims": absolute,
         "questions_you_asked": questions,
@@ -121,6 +119,10 @@ def families_csv(fams: list[dict[str, Any]]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def window_label(window: str) -> str:
+    return "this whole session" if window == "open" else f"{int(window):,} words"
+
+
 def markdown(session: Session, session_id: str, created: str) -> str:
     from .library import MODE_NAMES
     out = [f"# Inkwell journal - {session_id}", "", f"Started: {created}", "",
@@ -131,6 +133,9 @@ def markdown(session: Session, session_id: str, created: str) -> str:
         if e["type"] == "mode":
             mode = e["mode"]
             out += [f"*Switched to {MODE_NAMES[mode]} mode.*", ""]
+            continue
+        if e["type"] == "window":
+            out += [f"*Context window: {window_label(str(e['window']))}.*", ""]
             continue
         turn = session.turns[ti]
         ti += 1

@@ -25,6 +25,7 @@ HELP = """Just write, and press Enter. Inkwell asks back. Commands:
   /mode NAME       switch listening mode: mirror, feynman or flesh_out
   /map             your Reflection Map: what you kept coming back to
   /settings        see settings;  /set NAME on|off  to change one
+  /window 300|1000|open   how far back Inkwell looks (your journal keeps everything)
   /analytics       session insights (when 'Keep session insights' is on)
   /export md|json  write this session to a file in the current folder
   /new             start a fresh session
@@ -142,7 +143,9 @@ def print_settings(journal: Journal) -> None:
     for key, label in storage.SETTING_LABELS.items():
         state = "on " if journal.settings.get(key) else "off"
         print(f"  [{state}] {key:<19} {label}: {storage.SETTING_HELP[key]}")
-    print("\nChange one with: /set NAME on|off\n")
+    w = journal.session.window
+    print(f"  [{w:>4}] context_window      {storage.WINDOW_LABEL}: {storage.WINDOW_HELP}")
+    print("\nChange one with: /set NAME on|off   or   /window 300|1000|open\n")
 
 
 def show_badge(journal: Journal, turn: Any) -> None:
@@ -209,6 +212,14 @@ def interactive(journal: Journal, opener: str) -> int:
                 journal.set_setting(args[0], args[1] == "on")
                 read = make_reader(journal)
                 print(f"{args[0]} is now {args[1]}.\n")
+            elif cmd == "/window":
+                if not args or args[0].lower() not in storage.WINDOW_OPTIONS:
+                    print(f"Context window is {journal.session.window}. {storage.WINDOW_HELP}\n"
+                          "Usage: /window 300|1000|open\n")
+                    continue
+                journal.set_window(args[0].lower())
+                print(f"Inkwell now looks at {report.window_label(journal.session.window)}. "
+                      "Your journal still keeps every word.\n")
             elif cmd == "/analytics":
                 print_analytics(journal)
             elif cmd == "/export":
@@ -233,11 +244,15 @@ def interactive(journal: Journal, opener: str) -> int:
 
 def replay_script(lib: Library, script: dict[str, Any], decider: P.Decider | None = None) -> dict[str, Any]:
     """Run a scripted session and return every decision (used by the cross-language parity suite)."""
-    s = Session(lib, int(script["seed"]), str(script.get("mode", "mirror")), decider)
+    s = Session(lib, int(script["seed"]), str(script.get("mode", "mirror")), decider,
+                str(script.get("window", storage.DEFAULT_WINDOW)))
     out_turns: list[dict[str, Any]] = []
     for step in script["steps"]:
         if "mode" in step:
             s.set_mode(str(step["mode"]))
+            continue
+        if "window" in step:
+            s.set_window(str(step["window"]))
             continue
         t = s.turn(str(step["text"]), step.get("signals"))
         out_turns.append({"index": t.index, "mode": t.mode, "cadence": P.CADENCE_NAMES[t.cadence],
@@ -270,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
     p_an.add_argument("--csv", action="store_true")
     p_set = sub.add_parser("settings", help="show or change settings")
     p_set.add_argument("name", nargs="?")
-    p_set.add_argument("value", nargs="?", choices=("on", "off"))
+    p_set.add_argument("value", nargs="?", choices=("on", "off", *storage.WINDOW_OPTIONS))
     sub.add_parser("library", help="library statistics")
     args = ap.parse_args(argv)
     lib = Library.load(args.library)
@@ -313,14 +328,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "settings":
         settings = storage.load_settings()
-        if args.name:
-            if args.name not in storage.DEFAULT_SETTINGS or args.value is None:
-                print("Usage: inkwell settings NAME on|off")
+        if args.name == "context_window":
+            if args.value not in storage.WINDOW_OPTIONS:
+                print("Usage: inkwell settings context_window 300|1000|open")
+                return 2
+            storage.save_window(args.value)
+        elif args.name:
+            if args.name not in storage.DEFAULT_SETTINGS or args.value not in ("on", "off"):
+                print("Usage: inkwell settings NAME on|off   or   inkwell settings context_window 300|1000|open")
                 return 2
             settings[args.name] = args.value == "on"
             storage.save_settings(settings)
         for key, label in storage.SETTING_LABELS.items():
             print(f"[{'on ' if settings[key] else 'off'}] {key:<19} {label}: {storage.SETTING_HELP[key]}")
+        print(f"[{storage.load_window():>4}] context_window      {storage.WINDOW_LABEL}: {storage.WINDOW_HELP}")
         return 0
     if args.cmd == "serve":
         from .web import serve

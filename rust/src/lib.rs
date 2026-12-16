@@ -12,6 +12,7 @@ pub mod report;
 pub mod storage;
 pub mod text;
 pub mod web;
+pub mod window;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -21,9 +22,14 @@ use json::Json;
 pub fn replay_script(lib: &library::Library, script: &Json) -> Result<Json, String> {
     let seed = script.get("seed").and_then(Json::as_i64).ok_or("script needs a seed")?;
     let mode = script.get("mode").and_then(Json::as_str).unwrap_or("mirror");
-    let mut s = engine::Session::new(lib.clone(), (seed & 0xFFFF_FFFF) as u32, mode)?;
+    let window = script.get("window").and_then(Json::as_str).unwrap_or(window::DEFAULT_WINDOW);
+    let mut s = engine::Session::with_window(lib.clone(), (seed & 0xFFFF_FFFF) as u32, mode, window)?;
     let mut turns = Vec::new();
     for step in script.get("steps").and_then(Json::as_array).ok_or("script needs steps")? {
+        if let Some(w) = step.get("window").and_then(Json::as_str) {
+            s.set_window(w)?;
+            continue;
+        }
         if let Some(m) = step.get("mode").and_then(Json::as_str) {
             s.set_mode(m)?;
             continue;

@@ -8,6 +8,7 @@ import * as P from "./policy.ts";
 import { type Event, Session, type Turn } from "./engine.ts";
 import type { Library } from "./library.ts";
 import * as R from "./report.ts";
+import { DEFAULT_WINDOW, isWindow, type Window, WINDOW_CHOICES, WINDOW_HELP, WINDOW_LABEL } from "./window.ts";
 
 export const VERSION = "1.0.0";
 export type Settings = Record<"cadence_sensing" | "show_cadence_badge" | "analytics_mode" | "auto_save_journal", boolean>;
@@ -41,7 +42,7 @@ export function cleanSettings(raw: unknown): Settings {
 }
 
 export interface SessionFile {
-  format: "inkwell-session/1"; app: string; id: string; seed: number; start_mode: string; mode: string;
+  format: "inkwell-session/1"; app: string; id: string; seed: number; start_mode: string; mode: string; start_window?: string; window?: string;
   created: string; updated: string; status: string; opener: string; events: Event[];
 }
 export interface SessionSummary { id: string; status: string; updated: string; created: string; mode: string; turns: number; preview: string }
@@ -50,6 +51,9 @@ export interface AnalyticsStore { format: "inkwell-analytics/1"; sessions: Recor
 export interface Store {
   loadSettings(): Settings;
   saveSettings(s: Settings): void;
+  /** The context window new sessions start with ("300", "1000" or "open"); kept with the settings. */
+  loadWindow(): Window;
+  saveWindow(w: Window): void;
   /** Write the session file; returns where it went. */
   writeSession(id: string, text: string): string;
   /** Write the Markdown journal; returns where it went. */
@@ -142,6 +146,7 @@ export class Journal {
   app: string;
   decider?: P.Decider;
   settings: Settings;
+  window: Window;
   session: Session;
   id = "";
   created = "";
@@ -154,12 +159,13 @@ export class Journal {
     this.app = app;
     this.decider = decider;
     this.settings = settings ?? store.loadSettings();
+    this.window = store.loadWindow();
     this.session = new Session(lib, 0, "mirror", decider);
     this.newSession();
   }
 
   newSession(mode: string = "mirror", seed?: number): string {
-    this.session = new Session(this.lib, seed ?? randomU32(), mode, this.decider);
+    this.session = new Session(this.lib, seed ?? randomU32(), mode, this.decider, this.window);
     this.id = newId();
     this.created = now();
     this.status = "open";
@@ -170,7 +176,8 @@ export class Journal {
   load(raw: unknown): void {
     const data = parseSessionFile(raw);
     const id = checkId(String(data.id));
-    const s = Session.replay(this.lib, Number(data.seed), String(data.start_mode ?? "mirror"), Array.isArray(data.events) ? data.events : [], this.decider);
+    const s = Session.replay(this.lib, Number(data.seed), String(data.start_mode ?? "mirror"), Array.isArray(data.events) ? data.events : [], this.decider,
+      isWindow(data.start_window) ? data.start_window : DEFAULT_WINDOW);
     if (data.opener) s.opener = String(data.opener);
     if (P.isMode(String(data.mode)) && data.mode !== s.mode) s.setMode(String(data.mode));
     this.session = s;
@@ -200,6 +207,14 @@ export class Journal {
     return opener;
   }
 
+  /** Change how far back Inkwell looks, for this session and for new ones. The journal keeps everything. */
+  setWindow(window: string): void {
+    this.session.setWindow(window);
+    this.window = this.session.window;
+    this.store.saveWindow(this.window);
+    if (this.settings.auto_save_journal && this.session.events.length) this.writeSession();
+  }
+
   setSetting(key: string, value: boolean): void {
     if (!isSettingKey(key)) throw new RangeError(`unknown setting '${key}'`);
     this.settings[key] = Boolean(value);
@@ -208,7 +223,7 @@ export class Journal {
 
   toFile(): SessionFile {
     return { format: "inkwell-session/1", app: this.app, id: this.id, seed: this.session.seed, start_mode: this.session.startMode,
-      mode: this.session.mode, created: this.created, updated: now(), status: this.status, opener: this.session.opener, events: this.session.events };
+      mode: this.session.mode, start_window: this.session.startWindow, window: this.session.window, created: this.created, updated: now(), status: this.status, opener: this.session.opener, events: this.session.events };
   }
 
   writeSession(): string {
@@ -253,6 +268,7 @@ export class Journal {
     let ti = 0;
     for (const e of this.session.events) {
       if (e.type === "mode") out.push({ kind: "mode", mode: e.mode });
+      else if (e.type === "window") out.push({ kind: "window", window: e.window });
       else {
         const t = this.session.turns[ti++];
         out.push({ kind: "turn", text: t.text, reply: t.reply, mode: t.mode, badge: this.badge(t) });
@@ -263,6 +279,7 @@ export class Journal {
 
   state(): Record<string, unknown> {
     return { session: { id: this.id, mode: this.session.mode, opener: this.session.opener, entries: this.entries(), unsaved: this.unsaved() },
+      window: { value: this.session.window, default: this.window, label: WINDOW_LABEL, help: WINDOW_HELP, choices: WINDOW_CHOICES },
       settings: this.settings, help: SETTING_HELP, labels: SETTING_LABELS, unfinished: this.unfinished() };
   }
 
@@ -277,13 +294,17 @@ export class Journal {
   }
 }
 
-export interface ReplayStep { mode?: string; text?: string; signals?: unknown }
+export interface ReplayStep { mode?: string; window?: string; text?: string; signals?: unknown }
 
 /** Run a scripted session and return every decision (the cross-language parity format). */
-export function replayScript(lib: Library, script: { seed: number; mode?: string; steps: ReplayStep[] }, decider?: P.Decider): Record<string, unknown> {
-  const s = new Session(lib, Number(script.seed), String(script.mode ?? "mirror"), decider);
+export function replayScript(lib: Library, script: { seed: number; mode?: string; window?: string; steps: ReplayStep[] }, decider?: P.Decider): Record<string, unknown> {
+  const s = new Session(lib, Number(script.seed), String(script.mode ?? "mirror"), decider, String(script.window ?? DEFAULT_WINDOW));
   const turns: Array<Record<string, unknown>> = [];
   for (const step of script.steps) {
+    if (step.window !== undefined) {
+      s.setWindow(String(step.window));
+      continue;
+    }
     if (step.mode !== undefined) {
       s.setMode(String(step.mode));
       continue;

@@ -27,6 +27,7 @@ cadence numbers for the turn. No clock, no randomness, no floating point. All ar
 * **Marker scan** (hedges, absolutes, contrasts, causes from the library lexicon, each phrase tokenized
   the same way): walk positions left to right; at each position try the phrases in list order; the first
   that matches is a hit and the scan jumps past it; otherwise move one token on.
+  * An empty phrase never matches.
   * `hedge` = the first hedge hit's phrase (as written in the lexicon); `hedge_count` = number of hits.
   * `absolute`, `absolute_count`: the same with absolutes.
   * `tension`: scanning clause by clause with the contrast markers, the first hit followed by at least
@@ -50,6 +51,31 @@ cadence numbers for the turn. No clock, no randomness, no floating point. All ar
   the smallest by (-count, first turn, concept by code point).
 * Turn index `t` starts at 0. `last_family` starts at 12 (none). `since_wrap` = `min(255, t - last_wrap_turn)`,
   255 if no wrap-up has been offered.
+
+## 2a. Context window (what the engine looks at)
+
+* Setting values: `"300"`, `"1000"` (default) or `"open"`. The span N is 300, 1000, or for open the recent
+  span 1000. Word count = the turn's token count (section 1).
+* **View:** after turn t is analyzed, append it (its concepts and word count). Let `lo` be the first turn in view
+  and S the words in turns lo..t. While `lo < t` and `S - words[lo] >= N`, evict lo (S -= words[lo]; lo += 1).
+  So turn j is in view iff the words in turns j+1..t total < N, and the current turn is always in view.
+  `recent[c]` = turns in view that mention c, oldest first; a concept with none is not in view.
+* **Stats** for concept c as (count, score, first, last):
+  * 300 / 1000: (len(recent[c]), the same, recent[c][0], recent[c][-1]). The pool is the concepts in view.
+  * open: (graph count, graph count + len(recent[c]), graph first, graph last). The pool is every concept in the session.
+* The session-wide `graph` (section 2) is still kept for analytics (new concepts, revisits, unique_concepts).
+* **Salient concept:** the one with the highest score (earliest in the turn wins ties).
+* **Dropped thread:** the candidates are the concepts in the pool for which
+  `thread_gate(cap(count), cap(t - last), in_view, bridged, in_this_turn)` = 1. The gate is 1 iff count >= 2, age >= 2,
+  in_view = 1, bridged = 0 and in_this_turn = 0. Pick the smallest by (-score, first, concept by code point).
+  In open mode, a concept mentioned again is removed from the bridged set.
+* **Reflection Map:**
+  * top_concepts and unresolved_threads use the same stats, ranked by (-score, first, concept), with `turns` = count.
+  * The claim and question lists read only the turns in view (open: all turns).
+  * The map carries `"window"`.
+* **Changing the window** appends `{"type": "window", "window": W}` to the events and rebuilds the view from all turns.
+  The session file stores `start_window` and `window`. A missing `start_window` means `"1000"`. A replay script may set
+  `"window"` at the top and `{"window": W}` as a step.
 
 ## 3. Cadence classifier (stage 2, opt-in)
 
@@ -127,4 +153,4 @@ come back exactly. Any build can open a session saved by any other build.
 `replay <script>` takes `{"seed", "mode", "steps": [{"text", "signals"?} | {"mode"}]}` and prints
 `{"opener", "turns": [{"index", "mode", "cadence", "family", "template", "reply", "concept", "thread",
 "scrawl": {"cadence": [8 ints], "guard": [5], "policy": [13], "pick": [r, n], "pick_index": [i]}}],
-"map", "analytics"}`. The `scrawl` vectors are the exact inputs and outputs replayed on the rosetta VM.
+"map", "analytics"}`. A script may also carry `"window"` (section 2a); the map then reports it. The `scrawl` vectors are the exact inputs and outputs replayed on the rosetta VM.

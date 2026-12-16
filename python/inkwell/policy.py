@@ -116,8 +116,14 @@ def pick_index(r: int, n: int) -> int:
     return r % n
 
 
+def thread_gate(count: int, age: int, in_view: int, bridged: int, in_current: int) -> int:
+    """1 when a concept may come back as a dropped thread: seen in >= 2 entries, last seen >= 2 entries ago,
+    inside the context window (or, in Open mode, touched by recent text), not bridged already, not in this entry."""
+    return int(count >= 2 and age >= 2 and in_view == 1 and bridged == 0 and in_current == 0)
+
+
 class Decider:
-    """The four integer decisions. The SCRAWL edition swaps in a decider that runs them on the VM."""
+    """The five integer decisions. The SCRAWL edition swaps in a decider that runs them on the VM."""
 
     def cadence(self, inputs: list[int]) -> int:
         return classify_cadence(*inputs)
@@ -130,3 +136,6 @@ class Decider:
 
     def pick(self, r: int, n: int) -> int:
         return pick_index(r, n)
+
+    def thread_gate(self, inputs: list[int]) -> int:
+        return thread_gate(*inputs)

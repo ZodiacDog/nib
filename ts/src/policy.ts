@@ -89,11 +89,18 @@ export function pickIndex(r: number, n: number): number {
   return r % n;
 }
 
+/** 1 when a concept may come back as a dropped thread: seen in >= 2 entries, last seen >= 2 entries ago, inside the
+ * context window (or, in Open mode, touched by recent text), not bridged already, not in this entry. */
+export function threadGate(count: number, age: number, inView: number, bridged: number, inCurrent: number): number {
+  return count >= 2 && age >= 2 && inView === 1 && bridged === 0 && inCurrent === 0 ? 1 : 0;
+}
+
 export interface Decider {
   cadence(inputs: number[]): number;
   guard(inputs: number[]): number;
   policy(inputs: number[]): number;
   pick(r: number, n: number): number;
+  threadGate(inputs: number[]): number;
 }
 
 export const nativeDecider: Decider = {
@@ -101,4 +108,5 @@ export const nativeDecider: Decider = {
   guard: (i) => fatigueGuard(i[0], i[1], i[2], i[3], i[4]),
   policy: (i) => movePolicy(i.slice(0, 12), i[12]),
   pick: (r, n) => pickIndex(r, n),
+  threadGate: (i) => threadGate(i[0], i[1], i[2], i[3], i[4]),
 };

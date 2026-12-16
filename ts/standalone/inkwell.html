@@ -94,6 +94,7 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
       turn: function (text, signals) { return call("/api/turn", { text: text, signals: signals }); },
       setMode: function (m) { return call("/api/mode", { mode: m }); },
       setSetting: function (k, v) { return call("/api/settings", { key: k, value: v }); },
+      setWindow: function (w) { return call("/api/window", { window: w }); },
       save: function () { return call("/api/save", {}); },
       newSession: function (m) { return call("/api/new", { mode: m }); },
       openSession: function (id) { return call("/api/open", { id: id }); },
@@ -126,6 +127,8 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
              edit_ratio_pct: this.keys ? Math.floor(this.deletes * 100 / this.keys) : 0, burst_pause_count: this.bursts };
   };
 
+  function windowLabel(w) { return w === "open" ? "this whole session" : w === "1000" ? "1,000 words" : w + " words"; }
+
   function download(name, mime, text) {
     var a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([text], { type: mime }));
@@ -154,6 +157,7 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
       journal.appendChild(el("p", "ink", state.session.opener));
       state.session.entries.forEach(function (e) {
         if (e.kind === "mode") journal.appendChild(el("div", "modechange", "Switched to " + MODES[e.mode] + " mode"));
+        else if (e.kind === "window") journal.appendChild(el("div", "modechange", "Now looking at " + windowLabel(e.window)));
         else addTurn(e);
       });
       $("mode").value = state.session.mode;
@@ -246,10 +250,31 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
           lab.appendChild(cb); lab.appendChild(document.createTextNode(state.labels[k]));
           box.appendChild(lab); box.appendChild(el("p", "", state.help[k])); body.appendChild(box);
         });
+        if (state.window && backend.setWindow) {
+          var wbox = el("div", "setting"), wlab = el("label"), sel = document.createElement("select");
+          Object.keys(state.window.choices).forEach(function (k) {
+            var o = document.createElement("option"); o.value = k; o.textContent = state.window.choices[k]; sel.appendChild(o);
+          });
+          sel.value = state.window.value;
+          sel.onchange = function () {
+            var w = sel.value;
+            backend.setWindow(w).then(function () {
+              state.window.value = w; state.window["default"] = w;
+              if (state.session.entries.length) {
+                journal.appendChild(el("div", "modechange", "Now looking at " + windowLabel(w)));
+                state.session.entries.push({ kind: "window", window: w });
+              }
+              setStatus("Inkwell now looks at " + windowLabel(w) + ". Your journal still keeps every word.");
+            }).catch(function (e) { setStatus("Could not change that: " + e.message); });
+          };
+          wlab.appendChild(document.createTextNode(state.window.label + " "));
+          wlab.appendChild(sel);
+          wbox.appendChild(wlab); wbox.appendChild(el("p", "", state.window.help)); body.appendChild(wbox);
+        }
       } else if (name === "map") {
         title.textContent = "Reflection Map";
         backend.map().then(function (m) {
-          body.appendChild(el("p", "", "Drawn only from what you wrote."));
+          body.appendChild(el("p", "", "Drawn only from what you wrote" + (m.window ? ", looking at " + windowLabel(m.window) : "") + "."));
           list(body, "What you kept coming back to", m.top_concepts.map(function (c) { return c.concept + " (" + c.turns + " entries)"; }));
           list(body, "Threads you left open", m.unresolved_threads.map(function (c) { return c.concept; }));
           list(body, "Where you hedged", m.hedged_claims);
@@ -308,6 +333,7 @@ h3 { font-size:1rem; margin:1rem 0 .3rem; } ul { margin:.2rem 0 .6rem; padding-l
          ["Save anytime", "Press Save or Ctrl+S. Saving never ends your session. With autosave on, every reply is saved too."],
          ["Modes", "Mirror reflects your words back. Feynman helps you test how well you can explain something. Flesh-Out helps an idea grow."],
          ["Map", "Shows what you kept coming back to, threads you left open, where you hedged, and questions you asked yourself."],
+         ["How far back", "In Settings, choose whether Inkwell looks at your last 300 words, your last 1,000 (the default), or this whole session. Your journal always keeps everything."],
          ["Privacy", "Inkwell runs only on this computer. Typing-rhythm sensing and insights are off unless you turn them on."]
         ].forEach(function (p) { body.appendChild(el("h3", "", p[0])); body.appendChild(el("p", "", p[1])); });
       }
@@ -1240,11 +1266,15 @@ var InkwellBrowser = (() => {
   function pickIndex(r, n) {
     return r % n;
   }
+  function threadGate(count, age, inView, bridged, inCurrent) {
+    return count >= 2 && age >= 2 && inView === 1 && bridged === 0 && inCurrent === 0 ? 1 : 0;
+  }
   var nativeDecider = {
     cadence: (i) => classifyCadence(i[0], i[1], i[2], i[3], i[4], i[5], i[6], i[7]),
     guard: (i) => fatigueGuard(i[0], i[1], i[2], i[3], i[4]),
     policy: (i) => movePolicy(i.slice(0, 12), i[12]),
-    pick: (r, n) => pickIndex(r, n)
+    pick: (r, n) => pickIndex(r, n),
+    threadGate: (i) => threadGate(i[0], i[1], i[2], i[3], i[4])
   };
 
   // src/text.ts
@@ -1417,6 +1447,114 @@ var InkwellBrowser = (() => {
     };
   }
 
+  // src/window.ts
+  var WINDOWS = ["300", "1000", "open"];
+  var DEFAULT_WINDOW = "1000";
+  var RECENT_WORDS = 1e3;
+  var WINDOW_LABEL = "How far back Inkwell looks";
+  var WINDOW_HELP = "Inkwell follows your ideas and brings back dropped threads using only your last 300 or 1,000 words, or everything in this session when set to Open; your saved journal always keeps every word.";
+  var WINDOW_CHOICES = { "300": "Last 300 words", "1000": "Last 1,000 words (default)", open: "Open: this whole session" };
+  function isWindow(w) {
+    return typeof w === "string" && WINDOWS.includes(w);
+  }
+  function checkWindow(w) {
+    if (!isWindow(w)) throw new RangeError(`unknown context window '${w}'; choose 300, 1000 or open`);
+    return w;
+  }
+  function windowLabel(w) {
+    return w === "open" ? "this whole session" : w === "1000" ? "1,000 words" : w + " words";
+  }
+  var Queue = class {
+    constructor() {
+      __publicField(this, "items", []);
+      __publicField(this, "head", 0);
+    }
+    get size() {
+      return this.items.length - this.head;
+    }
+    push(x) {
+      this.items.push(x);
+    }
+    shift() {
+      this.head++;
+      if (this.head > 32 && this.head * 2 > this.items.length) {
+        this.items = this.items.slice(this.head);
+        this.head = 0;
+      }
+    }
+    first() {
+      return this.items[this.head];
+    }
+    last() {
+      return this.items[this.items.length - 1];
+    }
+    toArray() {
+      return this.items.slice(this.head);
+    }
+  };
+  var ContextView = class {
+    // concept -> turns in view that mention it, oldest first
+    constructor(window2) {
+      __publicField(this, "window");
+      __publicField(this, "open");
+      __publicField(this, "span");
+      __publicField(this, "lo", 0);
+      // first turn in view
+      __publicField(this, "words", 0);
+      // words in turns lo..last
+      __publicField(this, "turnWords", []);
+      __publicField(this, "turnConcepts", []);
+      __publicField(this, "recent", /* @__PURE__ */ new Map());
+      this.window = checkWindow(window2);
+      this.open = this.window === "open";
+      this.span = this.open ? RECENT_WORDS : Number(this.window);
+    }
+    add(concepts, words) {
+      const t = this.turnWords.length;
+      this.turnWords.push(words);
+      this.turnConcepts.push(concepts);
+      for (const c of concepts) {
+        let q = this.recent.get(c);
+        if (!q) this.recent.set(c, q = new Queue());
+        q.push(t);
+      }
+      this.words += words;
+      while (this.lo < t && this.words - this.turnWords[this.lo] >= this.span) {
+        for (const c of this.turnConcepts[this.lo]) {
+          const q = this.recent.get(c);
+          q.shift();
+          if (q.size === 0) this.recent.delete(c);
+        }
+        this.words -= this.turnWords[this.lo];
+        this.lo++;
+      }
+    }
+    pool(graph) {
+      return this.open ? [...graph.keys()] : [...this.recent.keys()];
+    }
+    /** [count, score, first turn, last turn] as the engine sees them. */
+    stats(graph, c) {
+      const q = this.recent.get(c);
+      if (this.open) {
+        const g = graph.get(c);
+        return [g[0], g[0] + (q ? q.size : 0), g[1], g[2]];
+      }
+      return [q.size, q.size, q.first(), q.last()];
+    }
+    inView(c) {
+      return this.recent.has(c);
+    }
+    mapStart() {
+      return this.open ? 0 : this.lo;
+    }
+    /** The view as plain data (for tests): concept -> turn indices in view. */
+    snapshot() {
+      const out = {};
+      for (const [c, q] of this.recent) out[c] = q.toArray();
+      return out;
+    }
+  };
+
   // src/engine.ts
   var SIGNAL_KEYS = ["pause_before_start_ms", "typing_wpm", "edit_ratio_pct", "burst_pause_count"];
   function toInt(v) {
@@ -1441,14 +1579,17 @@ var InkwellBrowser = (() => {
     return reply;
   }
   var Session = class _Session {
-    constructor(lib, seed, mode = "mirror", decider) {
+    constructor(lib, seed, mode = "mirror", decider, window2 = DEFAULT_WINDOW) {
       __publicField(this, "lib");
       __publicField(this, "decide");
       __publicField(this, "seed");
       __publicField(this, "startMode");
       __publicField(this, "mode");
       __publicField(this, "graph", /* @__PURE__ */ new Map());
-      // concept -> [turn count, first turn, last turn]
+      // whole session: concept -> [turn count, first turn, last turn]
+      __publicField(this, "startWindow");
+      __publicField(this, "window");
+      __publicField(this, "view");
       __publicField(this, "bridged", /* @__PURE__ */ new Set());
       __publicField(this, "used", Array.from({ length: 12 }, () => /* @__PURE__ */ new Set()));
       __publicField(this, "lastFamily", NO_FAMILY);
@@ -1458,6 +1599,9 @@ var InkwellBrowser = (() => {
       __publicField(this, "events", []);
       __publicField(this, "opener");
       if (!isMode(mode)) throw new RangeError(`unknown mode '${mode}'; choose mirror, feynman or flesh_out`);
+      this.startWindow = checkWindow(window2);
+      this.window = this.startWindow;
+      this.view = new ContextView(window2);
       this.lib = lib;
       this.decide = decider ?? nativeDecider;
       this.seed = Number(BigInt.asUintN(32, BigInt(Math.trunc(seed))));
@@ -1477,11 +1621,29 @@ var InkwellBrowser = (() => {
       }
       return this.openerFor(mode);
     }
+    /** Change how far back the engine looks. The view is rebuilt once from the turns; nothing is deleted. */
+    setWindow(window2) {
+      const w = checkWindow(window2);
+      if (w === this.window) return;
+      this.window = w;
+      this.view = new ContextView(w);
+      for (const turn of this.turns) this.view.add(turn.analysis.concepts, turn.analysis.wordCount);
+      this.events.push({ type: "window", window: w });
+    }
+    /** Concepts in view as [concept, count, first, last], strongest first. */
+    ranked() {
+      const rows = this.view.pool(this.graph).map((c) => [c, ...this.view.stats(this.graph, c)]);
+      rows.sort((x, y) => y[2] - x[2] || x[3] - y[3] || cpCompare(x[0], y[0]));
+      return rows.map(([c, n, , first, last]) => [c, n, first, last]);
+    }
     droppedThread(current, t) {
+      const here = new Set(current);
       let best = null;
-      for (const [c, g] of this.graph) {
-        if (current.includes(c) || g[0] < 2 || g[2] > t - 2 || this.bridged.has(c)) continue;
-        const cand = [-g[0], g[1], c];
+      for (const c of this.view.pool(this.graph)) {
+        const [count, score, first, last] = this.view.stats(this.graph, c);
+        const gate = [cap(count), cap(t - last), this.view.inView(c) ? 1 : 0, this.bridged.has(c) ? 1 : 0, here.has(c) ? 1 : 0];
+        if (!this.decide.threadGate(gate)) continue;
+        const cand = [-score, first, c];
         if (best === null || cand[0] < best[0] || cand[0] === best[0] && (cand[1] < best[1] || cand[1] === best[1] && cpCompare(cand[2], best[2]) < 0)) best = cand;
       }
       return best ? best[2] : "";
@@ -1504,12 +1666,14 @@ var InkwellBrowser = (() => {
           g[0] += 1;
           g[2] = t;
           revisit.push(c);
+          if (this.view.open) this.bridged.delete(c);
         }
       }
+      this.view.add(a.concepts, a.wordCount);
       let concept = "";
       let best = -1;
       for (const c of a.concepts) {
-        const n = this.graph.get(c)[0];
+        const n = this.view.stats(this.graph, c)[1];
         if (n > best) [best, concept] = [n, c];
       }
       const thread = this.droppedThread(a.concepts, t);
@@ -1606,11 +1770,12 @@ var InkwellBrowser = (() => {
       this.events.push(event);
       return turn;
     }
-    static replay(lib, seed, startMode, events, decider) {
-      const s = new _Session(lib, seed, startMode, decider);
+    static replay(lib, seed, startMode, events, decider, startWindow = DEFAULT_WINDOW) {
+      const s = new _Session(lib, seed, startMode, decider, startWindow);
       for (const raw of events) {
         const e = raw ?? {};
         if (e.type === "mode") s.setMode(String(e.mode));
+        else if (e.type === "window") s.setWindow(String(e.window));
         else if (e.type === "turn") {
           if (e.mode && e.mode !== s.mode) s.setMode(String(e.mode));
           s.turn(String(e.text ?? ""), e.signals);
@@ -1658,19 +1823,16 @@ var InkwellBrowser = (() => {
   function clip(text) {
     return cpLength(text) <= MAX_CLAIM ? text : Array.from(text).slice(0, MAX_CLAIM - 3).join("") + "...";
   }
-  function ranked(s) {
-    return [...s.graph.entries()].sort((x, y) => y[1][0] - x[1][0] || x[1][1] - y[1][1] || cpCompare(x[0], y[0]));
-  }
   function unresolved(s) {
     const last = s.turns.length - 1;
-    return ranked(s).filter(([, g]) => g[0] >= 2 && g[2] <= last - 2);
+    return s.ranked().filter((r) => r[1] >= 2 && r[3] <= last - 2);
   }
   function reflectionMap(s) {
     const lex = s.lib.lexicon;
     const hedged = [];
     const absolute = [];
     const questions = [];
-    for (const turn of s.turns) {
+    for (const turn of s.turns.slice(s.view.mapStart())) {
       for (const cl of clauses(turn.text)) {
         const text = clip(cl.text);
         if (scan(cl.tokens, lex.hedgeToks).length && !hedged.includes(text) && hedged.length < 6) hedged.push(text);
@@ -1680,8 +1842,9 @@ var InkwellBrowser = (() => {
     }
     return {
       turns: s.turns.length,
-      top_concepts: ranked(s).slice(0, 8).map(([c, g]) => ({ concept: c, turns: g[0] })),
-      unresolved_threads: unresolved(s).slice(0, 5).map(([c, g]) => ({ concept: c, turns: g[0], last_turn: g[2] })),
+      window: s.window,
+      top_concepts: s.ranked().slice(0, 8).map(([c, n]) => ({ concept: c, turns: n })),
+      unresolved_threads: unresolved(s).slice(0, 5).map(([c, n, , last]) => ({ concept: c, turns: n, last_turn: last })),
       hedged_claims: hedged,
       absolute_claims: absolute,
       questions_you_asked: questions
@@ -1767,6 +1930,10 @@ var InkwellBrowser = (() => {
     for (const e of s.events) {
       if (e.type === "mode") {
         out.push(`*Switched to ${MODE_NAMES[e.mode]} mode.*`, "");
+        continue;
+      }
+      if (e.type === "window") {
+        out.push("*Context window: " + windowLabel(e.window) + ".*", "");
         continue;
       }
       const turn = s.turns[ti++];
@@ -1874,6 +2041,7 @@ var InkwellBrowser = (() => {
       __publicField(this, "app");
       __publicField(this, "decider");
       __publicField(this, "settings");
+      __publicField(this, "window");
       __publicField(this, "session");
       __publicField(this, "id", "");
       __publicField(this, "created", "");
@@ -1884,11 +2052,12 @@ var InkwellBrowser = (() => {
       this.app = app;
       this.decider = decider;
       this.settings = settings ?? store.loadSettings();
+      this.window = store.loadWindow();
       this.session = new Session(lib, 0, "mirror", decider);
       this.newSession();
     }
     newSession(mode = "mirror", seed) {
-      this.session = new Session(this.lib, seed ?? randomU32(), mode, this.decider);
+      this.session = new Session(this.lib, seed ?? randomU32(), mode, this.decider, this.window);
       this.id = newId();
       this.created = now();
       this.status = "open";
@@ -1898,7 +2067,14 @@ var InkwellBrowser = (() => {
     load(raw) {
       const data = parseSessionFile(raw);
       const id = checkId(String(data.id));
-      const s = Session.replay(this.lib, Number(data.seed), String(data.start_mode ?? "mirror"), Array.isArray(data.events) ? data.events : [], this.decider);
+      const s = Session.replay(
+        this.lib,
+        Number(data.seed),
+        String(data.start_mode ?? "mirror"),
+        Array.isArray(data.events) ? data.events : [],
+        this.decider,
+        isWindow(data.start_window) ? data.start_window : DEFAULT_WINDOW
+      );
       if (data.opener) s.opener = String(data.opener);
       if (isMode(String(data.mode)) && data.mode !== s.mode) s.setMode(String(data.mode));
       this.session = s;
@@ -1923,6 +2099,13 @@ var InkwellBrowser = (() => {
       if (this.settings.auto_save_journal && this.session.events.length) this.writeSession();
       return opener;
     }
+    /** Change how far back Inkwell looks, for this session and for new ones. The journal keeps everything. */
+    setWindow(window2) {
+      this.session.setWindow(window2);
+      this.window = this.session.window;
+      this.store.saveWindow(this.window);
+      if (this.settings.auto_save_journal && this.session.events.length) this.writeSession();
+    }
     setSetting(key, value) {
       if (!isSettingKey(key)) throw new RangeError(`unknown setting '${key}'`);
       this.settings[key] = Boolean(value);
@@ -1936,6 +2119,8 @@ var InkwellBrowser = (() => {
         seed: this.session.seed,
         start_mode: this.session.startMode,
         mode: this.session.mode,
+        start_window: this.session.startWindow,
+        window: this.session.window,
         created: this.created,
         updated: now(),
         status: this.status,
@@ -1979,6 +2164,7 @@ var InkwellBrowser = (() => {
       let ti = 0;
       for (const e of this.session.events) {
         if (e.type === "mode") out.push({ kind: "mode", mode: e.mode });
+        else if (e.type === "window") out.push({ kind: "window", window: e.window });
         else {
           const t = this.session.turns[ti++];
           out.push({ kind: "turn", text: t.text, reply: t.reply, mode: t.mode, badge: this.badge(t) });
@@ -1989,6 +2175,7 @@ var InkwellBrowser = (() => {
     state() {
       return {
         session: { id: this.id, mode: this.session.mode, opener: this.session.opener, entries: this.entries(), unsaved: this.unsaved() },
+        window: { value: this.session.window, default: this.window, label: WINDOW_LABEL, help: WINDOW_HELP, choices: WINDOW_CHOICES },
         settings: this.settings,
         help: SETTING_HELP,
         labels: SETTING_LABELS,
@@ -2057,6 +2244,9 @@ var InkwellBrowser = (() => {
           }
           case "/api/mode":
             return { opener: j.setMode(String(body.mode ?? "")) };
+          case "/api/window":
+            j.setWindow(String(body.window ?? ""));
+            return { window: j.session.window };
           case "/api/settings":
             j.setSetting(String(body.key ?? ""), Boolean(body.value));
             return { settings: j.settings };
@@ -2138,6 +2328,13 @@ var InkwellBrowser = (() => {
     saveSettings(s) {
       this.put("settings", JSON.stringify(cleanSettings(s)));
     }
+    loadWindow() {
+      const w = this.kv.getItem(PREFIX + "context_window");
+      return isWindow(w) ? w : DEFAULT_WINDOW;
+    }
+    saveWindow(w) {
+      this.put("context_window", checkWindow(w));
+    }
     writeSession(id, text) {
       this.put("session:" + checkId(id), text);
       return "this browser";
@@ -2198,6 +2395,7 @@ var InkwellBrowser = (() => {
       turn: (text, signals) => post("/api/turn", { text, signals }),
       setMode: (m) => post("/api/mode", { mode: m }),
       setSetting: (k, v) => post("/api/settings", { key: k, value: v }),
+      setWindow: (w) => post("/api/window", { window: w }),
       save: () => wrap(() => {
         const r = api.post("/api/save", {});
         if (!r.paths) return r;

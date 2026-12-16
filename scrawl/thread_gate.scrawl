@@ -1,0 +1,58 @@
+# ═══════════════════════════════════════════════════════════════
+# Inkwell · thread_gate.scrawl - may this concept come back as a dropped thread? (SPEC section 2a) · SCRAWL (ROSETTA v1.4.0)
+#
+# Inputs: R1 = how many entries mention it, as the context window sees them (0-255)
+#         R2 = entries since it was last mentioned (0-255)
+#         R3 = 1 when it is inside the context window (in Open mode: touched by recent text)
+#         R4 = 1 when it was already brought back (bridged)
+#         R5 = 1 when this entry mentions it
+# yields R10 = 1 when count >= 2, age >= 2, in view, not bridged and not in this entry
+#
+# This copy's sample inputs yield [1].
+# Inputs are set by the host as compare-and-swap lines between
+# '# @inputs-begin' and '# @inputs-end' (SCRAWL has no immediate load).
+# Comparisons are countdown loops (SCRAWL has no subtract). R0 stays 0,
+# so 'if R0: goto L else: goto L' is an unconditional jump. R9 takes
+# the compare-and-swap results; R100 and up are scratch registers.
+# scrawl/check_scrawl.py runs this on the rosetta 1.4.0 VM and checks it
+# against python/inkwell/policy.py and rust/src/policy.rs.
+#
+# Author: Michael L. McKnight (ML) · ML Innovations Research Lab
+# Contributor: Korg (AI assistant) · MIT License
+# ═══════════════════════════════════════════════════════════════
+
+# @policy inputs=R1,R2,R3,R4,R5 output=R10
+
+# @inputs-begin
+R9 = state.compare_and_swap(R1, expected=0, new=3)
+R9 = state.compare_and_swap(R2, expected=0, new=5)
+R9 = state.compare_and_swap(R3, expected=0, new=1)
+# @inputs-end
+
+# mentioned in this entry, or already bridged: no
+if R5: goto emit else: goto g_bridged
+g_bridged:
+if R4: goto emit else: goto g_view
+g_view:
+if R3: goto g_count else: goto emit
+g_count:
+# count >= 2: count down once, something must be left
+state.store(addr=100, R1)
+if R100: goto count_dec else: goto emit
+count_dec:
+loop R100: goto count_left
+count_left:
+if R100: goto g_age else: goto emit
+g_age:
+# age >= 2: the same countdown on the entries since the last mention
+state.store(addr=101, R2)
+if R101: goto age_dec else: goto emit
+age_dec:
+loop R101: goto age_left
+age_left:
+if R101: goto gate_yes else: goto emit
+gate_yes:
+R9 = state.compare_and_swap(R10, expected=0, new=1)
+emit:
+yield R10
+halt
